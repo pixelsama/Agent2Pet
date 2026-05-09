@@ -1,0 +1,89 @@
+:root {
+  color: #14314a;
+  font-family: "Avenir Next", "PingFang SC", sans-serif;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  background: transparent;
+}
+
+body {
+  overflow: hidden;
+  user-select: none;
+}
+
+canvas {
+  display: block;
+}
+
+.pet-shell {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100vw;
+  min-height: 100vh;
+  padding: 20px 16px 14px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at top, rgba(164, 218, 255, 0.28), transparent 55%),
+    radial-gradient(circle at bottom, rgba(255, 240, 214, 0.28), transparent 55%);
+}
+
+.bubble-layer {
+  min-height: 74px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+
+.pet-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 320px;
+  height: 320px;
+}
+
+.glow {
+  position: absolute;
+  inset: 36px 42px 22px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle, rgba(145, 206, 255, 0.28), rgba(145, 206, 255, 0));
+  filter: blur(18px);
+}
+
+.status-card {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(213, 229, 243, 0.9);
+  box-shadow: 0 8px 26px rgba(17, 24, 39, 0.1);
+  backdrop-filter: blur(16px);
+  text-align: center;
+  font-size: 12px;
+}
+
+.status-card strong {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.status-card span {
+  text-transform: lowercase;
+  opacity: 0.72;
+}
+
+.status-card p {
+  margin: 0;
+  max-width: 230px;
+  color: #8b2d2d;
+}

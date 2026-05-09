@@ -1,0 +1,6 @@
+{
+  "id": "agent-scout",
+  "displayName": "Agent Scout",
+  "description": "A bright desktop companion for local agent status events.",
+  "spritesheetPath": "spritesheet.webp"
+}
