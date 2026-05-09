@@ -16,6 +16,10 @@ type ViewState = {
   ready: boolean
 }
 
+type PetControllerOptions = {
+  showDebugVisuals?: boolean
+}
+
 const INITIAL_VIEW_STATE: ViewState = {
   status: 'idle',
   animation: 'idle',
@@ -37,8 +41,11 @@ export class PetController {
   constructor(
     canvas: HTMLCanvasElement,
     private readonly onStateChange: (state: ViewState) => void,
+    options: PetControllerOptions = {},
   ) {
-    this.renderer = new CodexPetRenderer(canvas)
+    this.renderer = new CodexPetRenderer(canvas, {
+      showDebugVisuals: options.showDebugVisuals,
+    })
   }
 
   async init(): Promise<void> {

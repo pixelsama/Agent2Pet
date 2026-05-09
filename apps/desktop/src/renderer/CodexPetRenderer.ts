@@ -18,6 +18,10 @@ const MOOD_TINTS: Record<string, number> = {
   concerned: 0xffe8d5,
 }
 
+type CodexPetRendererOptions = {
+  showDebugVisuals?: boolean
+}
+
 export class CodexPetRenderer {
   private readonly app = new Application()
   private readonly scene = new Container()
@@ -28,6 +32,7 @@ export class CodexPetRenderer {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
+    private readonly options: CodexPetRendererOptions = {},
     private readonly width = 320,
     private readonly height = 320,
   ) {}
@@ -46,13 +51,15 @@ export class CodexPetRenderer {
     this.scene.position.set(this.width / 2, this.height / 2 + 10)
     this.app.stage.addChild(this.scene)
 
-    this.platform
-      .roundRect(-90, 72, 180, 26, 14)
-      .fill({ color: 0x142132, alpha: 0.22 })
-    this.platform
-      .ellipse(0, 94, 82, 11)
-      .fill({ color: 0x0b1220, alpha: 0.16 })
-    this.scene.addChild(this.platform)
+    if (this.options.showDebugVisuals) {
+      this.platform
+        .roundRect(-90, 72, 180, 26, 14)
+        .fill({ color: 0x142132, alpha: 0.22 })
+      this.platform
+        .ellipse(0, 94, 82, 11)
+        .fill({ color: 0x0b1220, alpha: 0.16 })
+      this.scene.addChild(this.platform)
+    }
   }
 
   async loadSkin(manifestUrl: string): Promise<PetManifest> {
@@ -109,7 +116,7 @@ export class CodexPetRenderer {
     }
 
     this.progressBar.clear()
-    if (progress == null) {
+    if (!this.options.showDebugVisuals || progress == null) {
       return
     }
 

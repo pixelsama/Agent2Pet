@@ -7,7 +7,7 @@ html,
 body,
 #app {
   width: 100%;
-  min-height: 100%;
+  height: 100%;
   margin: 0;
   background: transparent;
 }
@@ -15,30 +15,38 @@ body,
 body {
   overflow: hidden;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 canvas {
   display: block;
+  touch-action: none;
+  -webkit-user-drag: none;
 }
 
 .pet-shell {
   position: relative;
   display: grid;
+  place-items: center;
   justify-items: center;
   width: 100vw;
-  min-height: 100vh;
-  padding: 20px 16px 14px;
+  height: 100vh;
+  padding: 10px;
   box-sizing: border-box;
-  background:
-    radial-gradient(circle at top, rgba(164, 218, 255, 0.28), transparent 55%),
-    radial-gradient(circle at bottom, rgba(255, 240, 214, 0.28), transparent 55%);
+  background: transparent;
+  overflow: hidden;
 }
 
 .bubble-layer {
-  min-height: 74px;
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  right: 10px;
   display: flex;
-  align-items: end;
+  align-items: flex-start;
   justify-content: center;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .pet-stage {
@@ -47,6 +55,13 @@ canvas {
   place-items: center;
   width: 320px;
   height: 320px;
+  cursor: grab;
+  touch-action: none;
+  z-index: 1;
+}
+
+.pet-stage:active {
+  cursor: grabbing;
 }
 
 .glow {
@@ -58,32 +73,37 @@ canvas {
   filter: blur(18px);
 }
 
-.status-card {
+.debug-overlay {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
   display: grid;
-  justify-items: center;
+  justify-items: end;
   gap: 4px;
-  padding: 10px 14px;
-  border-radius: 18px;
+  max-width: min(260px, calc(100vw - 20px));
+  padding: 8px 10px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.72);
   border: 1px solid rgba(213, 229, 243, 0.9);
   box-shadow: 0 8px 26px rgba(17, 24, 39, 0.1);
   backdrop-filter: blur(16px);
-  text-align: center;
+  text-align: right;
   font-size: 12px;
+  pointer-events: none;
+  z-index: 3;
 }
 
-.status-card strong {
+.debug-overlay strong {
   font-size: 13px;
-  letter-spacing: 0.02em;
 }
 
-.status-card span {
+.debug-overlay span {
   text-transform: lowercase;
   opacity: 0.72;
 }
 
-.status-card p {
+.debug-overlay p {
   margin: 0;
-  max-width: 230px;
+  max-width: 240px;
   color: #8b2d2d;
 }
