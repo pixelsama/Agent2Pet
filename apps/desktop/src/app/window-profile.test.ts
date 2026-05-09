@@ -8,6 +8,10 @@ type TauriWindowConfig = {
   alwaysOnTop?: boolean
   decorations?: boolean
   label: string
+  maxHeight?: number
+  maxWidth?: number
+  minHeight?: number
+  minWidth?: number
   resizable?: boolean
   shadow?: boolean
   transparent?: boolean
@@ -19,10 +23,20 @@ type TauriConfig = {
   }
 }
 
+type TauriCapability = {
+  permissions: string[]
+}
+
 function readTauriConfig(): TauriConfig {
   return JSON.parse(
     readFileSync(resolve(process.cwd(), 'src-tauri/tauri.conf.json'), 'utf8'),
   ) as TauriConfig
+}
+
+function readDefaultCapability(): TauriCapability {
+  return JSON.parse(
+    readFileSync(resolve(process.cwd(), 'src-tauri/capabilities/default.json'), 'utf8'),
+  ) as TauriCapability
 }
 
 describe('Tauri window profile', () => {
@@ -38,9 +52,24 @@ describe('Tauri window profile', () => {
     expect(mainWindow).toMatchObject({
       alwaysOnTop: true,
       decorations: false,
+      maxHeight: 760,
+      maxWidth: 760,
+      minHeight: 220,
+      minWidth: 220,
       resizable: false,
       shadow: false,
       transparent: true,
     })
+  })
+
+  it('allows native window operations required for anchored zoom', () => {
+    expect(readDefaultCapability().permissions).toEqual(
+      expect.arrayContaining([
+        'core:window:allow-outer-position',
+        'core:window:allow-scale-factor',
+        'core:window:allow-set-position',
+        'core:window:allow-set-size',
+      ]),
+    )
   })
 })

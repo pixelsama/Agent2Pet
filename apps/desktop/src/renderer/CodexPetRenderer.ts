@@ -18,6 +18,9 @@ const MOOD_TINTS: Record<string, number> = {
   concerned: 0xffe8d5,
 }
 
+const BASE_CANVAS_SIZE = 320
+const BASE_SCENE_OFFSET_Y = 10
+
 type CodexPetRendererOptions = {
   showDebugVisuals?: boolean
 }
@@ -29,12 +32,13 @@ export class CodexPetRenderer {
   private player: PixiAtlasPlayer | null = null
   private progressBar: Graphics | null = null
   private manifest: PetManifest | null = null
+  private visualScale = 1
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly options: CodexPetRendererOptions = {},
-    private readonly width = 320,
-    private readonly height = 320,
+    private width = BASE_CANVAS_SIZE,
+    private height = BASE_CANVAS_SIZE,
   ) {}
 
   async init(): Promise<void> {
@@ -48,7 +52,7 @@ export class CodexPetRenderer {
       preference: 'webgl',
     })
 
-    this.scene.position.set(this.width / 2, this.height / 2 + 10)
+    this.updateSceneTransform()
     this.app.stage.addChild(this.scene)
 
     if (this.options.showDebugVisuals) {
@@ -60,6 +64,14 @@ export class CodexPetRenderer {
         .fill({ color: 0x0b1220, alpha: 0.16 })
       this.scene.addChild(this.platform)
     }
+  }
+
+  resize(size: number, visualScale: number): void {
+    this.width = size
+    this.height = size
+    this.visualScale = visualScale
+    this.app.renderer.resize(size, size)
+    this.updateSceneTransform()
   }
 
   async loadSkin(manifestUrl: string): Promise<PetManifest> {
@@ -145,5 +157,13 @@ export class CodexPetRenderer {
 
     this.progressBar = new Graphics()
     this.scene.addChild(this.progressBar)
+  }
+
+  private updateSceneTransform(): void {
+    this.scene.scale.set(this.visualScale)
+    this.scene.position.set(
+      this.width / 2,
+      this.height / 2 + BASE_SCENE_OFFSET_Y * this.visualScale,
+    )
   }
 }

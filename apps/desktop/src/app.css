@@ -31,7 +31,7 @@ canvas {
   justify-items: center;
   width: 100vw;
   height: 100vh;
-  padding: 10px;
+  padding: var(--pet-shell-padding, 10px);
   box-sizing: border-box;
   background: transparent;
   overflow: hidden;
@@ -53,8 +53,8 @@ canvas {
   position: relative;
   display: grid;
   place-items: center;
-  width: 320px;
-  height: 320px;
+  width: var(--pet-stage-size, 320px);
+  height: var(--pet-stage-size, 320px);
   cursor: grab;
   touch-action: none;
   z-index: 1;
