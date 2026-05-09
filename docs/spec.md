@@ -6,6 +6,10 @@ This document is the implementation specification for the first usable version o
 
 The architecture document explains the product direction and long-term design. This spec defines the MVP contract that an implementation agent should follow when building the first version.
 
+Related implementation notes:
+
+- [Feibi Integration Troubleshooting](/Users/pixelsama/Dev/Github/desktop_pet/docs/feibi-integration-troubleshooting.md)
+
 The MVP goal is:
 
 ```text
@@ -639,4 +643,3 @@ Do not spend MVP time on:
 - Cloud integrations.
 
 The first implementation should prove the event-to-animation loop. Everything else is secondary.
-
