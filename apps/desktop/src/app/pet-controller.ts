@@ -44,7 +44,7 @@ export class PetController {
   async init(): Promise<void> {
     await this.renderer.init()
 
-    const manifest = await this.renderer.loadSkin('/skins/default/pet.json')
+    const manifest = await this.renderer.loadSkin('/skins/feibi/pet.json')
     this.renderer.play('idle')
     this.publish({
       petName: manifest.displayName,
