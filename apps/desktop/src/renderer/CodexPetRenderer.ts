@@ -57,7 +57,8 @@ export class CodexPetRenderer {
 
   async loadSkin(manifestUrl: string): Promise<PetManifest> {
     const manifest = await readPetManifest(manifestUrl)
-    const atlasUrl = new URL(manifest.spritesheetPath, manifestUrl).toString()
+    const resolvedManifestUrl = new URL(manifestUrl, window.location.href)
+    const atlasUrl = new URL(manifest.spritesheetPath, resolvedManifestUrl).toString()
 
     await validateAtlasImageDimensions(atlasUrl)
 

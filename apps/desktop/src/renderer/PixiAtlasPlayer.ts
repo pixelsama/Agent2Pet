@@ -16,11 +16,10 @@ export class PixiAtlasPlayer {
   private readonly frames = new Map<CodexAnimation, FrameObject[]>()
 
   constructor(private readonly atlasTexture: Texture) {
-    this.sprite = new AnimatedSprite({
-      textures: [],
-      autoPlay: false,
-      loop: true,
-    })
+    this.sprite = new AnimatedSprite(this.getFrames('idle'))
+    this.sprite.loop = true
+    this.sprite.gotoAndStop(0)
+    this.sprite.stop()
     this.sprite.anchor.set(0.5)
   }
 
