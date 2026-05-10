@@ -3,6 +3,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { onMount } from 'svelte'
   import { isDebugOverlayEnabled } from './app/display-mode'
+  import { createDesktopPetLogger, type DesktopPetLogChannel } from './app/logger'
   import {
     calculateAnchoredWindowPosition,
     petZoomSizeForScale,
@@ -34,7 +35,17 @@
     windowSize: number
   }
 
+  type RectSnapshot = {
+    width: number
+    height: number
+    left: number
+    top: number
+    clientWidth: number
+    clientHeight: number
+  }
+
   let shell: HTMLElement
+  let stage: HTMLElement
   let canvas: HTMLCanvasElement
   let controller: PetController | null = null
   let gestureStartScale: number | null = null
@@ -49,9 +60,15 @@
   let targetZoomScale = 1
   let zoomScale = 1
   let zoomDimensions = petZoomSizeForScale(zoomScale)
+  const locationSearch = typeof window === 'undefined' ? '' : window.location.search
+  const logger = createDesktopPetLogger({
+    env: import.meta.env,
+    search: locationSearch,
+  })
+  const zoomObservationChannels: DesktopPetLogChannel[] = ['zoom', 'layout', 'renderer', 'window']
   const showDebugOverlay = isDebugOverlayEnabled(
     import.meta.env,
-    typeof window === 'undefined' ? '' : window.location.search,
+    locationSearch,
   )
   let state: ViewState = {
     status: 'idle',
@@ -75,9 +92,10 @@
       .init()
       .then(() => {
         controller?.resize(zoomDimensions.canvasSize, zoomScale)
+        logSettledZoomObservation('init')
       })
       .catch((error: unknown) => {
-        console.error('failed to initialize desktop pet', error)
+        logger.error('app', 'failed to initialize desktop pet', error)
         state = {
           ...state,
           error: error instanceof Error ? error.message : 'failed to initialize desktop pet',
@@ -101,7 +119,7 @@
     try {
       await getCurrentWindow().startDragging()
     } catch (error) {
-      console.warn('failed to start desktop pet window drag', error)
+      logger.warn('app', 'failed to start desktop pet window drag', error)
     }
   }
 
@@ -171,6 +189,13 @@
     targetZoomScale = nextScale
     scheduleVisualZoom(nextScale)
     const nextWindowSize = petZoomSizeForScale(nextScale).windowSize
+    logger.debug('zoom', 'zoom input accepted', {
+      anchor,
+      nextScale,
+      nextWindowSize,
+      previousScale,
+    })
+    logSettledZoomObservation('zoom-input', { anchor, nextScale, previousScale })
 
     if (!isTauriEnvironment()) {
       return
@@ -179,7 +204,7 @@
     nativeWindowStateTask = (nativeWindowStateTask ?? Promise.resolve())
       .then(() => scheduleAnchoredNativeZoom(previousScale, nextScale, nextWindowSize, anchor))
       .catch((error) => {
-        console.warn('failed to resize desktop pet window', error)
+        logger.warn('window', 'failed to resize desktop pet window', error)
       })
   }
 
@@ -202,6 +227,7 @@
     pendingVisualZoomScale = null
     zoomScale = nextScale
     zoomDimensions = petZoomSizeForScale(zoomScale)
+    logSettledZoomObservation('visual-flush', { nextScale })
   }
 
   async function scheduleAnchoredNativeZoom(
@@ -231,6 +257,13 @@
       scale: nextScale,
     }
 
+    logger.debug('window', 'anchored native zoom calculated', {
+      anchor,
+      nextPosition,
+      nextScale,
+      nextWindowSize,
+      previousScale,
+    })
     scheduleNativeZoomCommit({
       position: nextPosition,
       windowSize: nextWindowSize,
@@ -257,10 +290,12 @@
       scale: currentScale,
       scaleFactor,
     }
+    logger.debug('window', 'native window state initialized', nativeWindowState)
   }
 
   function scheduleNativeZoomCommit(target: NativeZoomTarget): void {
     pendingNativeZoomTarget = target
+    logger.debug('window', 'native zoom commit scheduled', target)
     if (pendingNativeZoomFrame !== null || nativeZoomCommitInFlight) {
       return
     }
@@ -280,7 +315,7 @@
 
     commitNativeZoom(target)
       .catch((error) => {
-        console.warn('failed to commit desktop pet zoom', error)
+        logger.warn('window', 'failed to commit desktop pet zoom', error)
       })
       .finally(() => {
         nativeZoomCommitInFlight = false
@@ -292,8 +327,11 @@
 
   async function commitNativeZoom(target: NativeZoomTarget): Promise<void> {
     const currentWindow = getCurrentWindow()
+    logger.debug('window', 'native zoom commit starting', target)
     await currentWindow.setSize(new LogicalSize(target.windowSize, target.windowSize))
     await currentWindow.setPosition(new PhysicalPosition(target.position.x, target.position.y))
+    await logNativeWindowObservation('native-commit', { target })
+    logSettledZoomObservation('native-commit', { target })
   }
 
   function resetNativeZoomIdleTimer(): void {
@@ -330,6 +368,95 @@
       `--pet-visual-scale: ${zoomScale}`,
     ].join('; ')
   }
+
+  function logSettledZoomObservation(phase: string, extra: Record<string, unknown> = {}): void {
+    if (!logger.isAnyEnabled('debug', zoomObservationChannels)) {
+      return
+    }
+
+    requestAnimationFrame(() => {
+      const snapshot = buildZoomObservation(phase, extra)
+
+      logger.debug('zoom', `${phase}: zoom state`, snapshot.zoom)
+      logger.debug('layout', `${phase}: layout state`, snapshot.layout)
+      logger.debug('renderer', `${phase}: renderer state`, snapshot.renderer)
+      logger.debug('window', `${phase}: cached window state`, snapshot.window)
+    })
+  }
+
+  async function logNativeWindowObservation(
+    phase: string,
+    extra: Record<string, unknown> = {},
+  ): Promise<void> {
+    if (!logger.isEnabled('debug', 'window') || !isTauriEnvironment()) {
+      return
+    }
+
+    try {
+      const currentWindow = getCurrentWindow()
+      const [outerSize, innerSize, outerPosition, scaleFactor] = await Promise.all([
+        currentWindow.outerSize(),
+        currentWindow.innerSize(),
+        currentWindow.outerPosition(),
+        currentWindow.scaleFactor(),
+      ])
+
+      logger.debug('window', `${phase}: native window state`, {
+        ...extra,
+        innerSize,
+        outerPosition,
+        outerSize,
+        scaleFactor,
+      })
+    } catch (error) {
+      logger.warn('window', `${phase}: failed to read native window state`, error)
+    }
+  }
+
+  function buildZoomObservation(phase: string, extra: Record<string, unknown>) {
+    return {
+      phase,
+      timestampMs: Math.round(performance.now() * 100) / 100,
+      extra,
+      zoom: {
+        targetZoomScale,
+        zoomDimensions,
+        zoomScale,
+        pendingVisualZoomScale,
+      },
+      layout: {
+        shell: snapshotElement(shell),
+        stage: snapshotElement(stage),
+        canvas: {
+          ...snapshotElement(canvas),
+          attributeHeight: canvas?.height ?? null,
+          attributeWidth: canvas?.width ?? null,
+        },
+      },
+      renderer: controller?.getDebugSnapshot() ?? null,
+      window: {
+        nativeWindowState,
+        pendingNativeZoomTarget,
+        nativeZoomCommitInFlight,
+      },
+    }
+  }
+
+  function snapshotElement(element: HTMLElement | HTMLCanvasElement | undefined): RectSnapshot | null {
+    if (!element) {
+      return null
+    }
+
+    const rect = element.getBoundingClientRect()
+    return {
+      width: rect.width,
+      height: rect.height,
+      left: rect.left,
+      top: rect.top,
+      clientWidth: element.clientWidth,
+      clientHeight: element.clientHeight,
+    }
+  }
 </script>
 
 <main
@@ -346,6 +473,7 @@
   {/if}
 
   <section
+    bind:this={stage}
     class="pet-stage"
     aria-label="Desktop pet"
     data-tauri-drag-region

@@ -4,7 +4,7 @@ import {
   type AgentEventEnvelope,
 } from '../protocol/events'
 import { resolveEventState, type PetInternalState } from '../pet/state-machine'
-import { CodexPetRenderer } from '../renderer/CodexPetRenderer'
+import { CodexPetRenderer, type RendererDebugSnapshot } from '../renderer/CodexPetRenderer'
 import type { CodexAnimation } from '../pet/animations'
 
 type ViewState = {
@@ -76,6 +76,10 @@ export class PetController {
 
   resize(canvasSize: number, visualScale: number): void {
     this.renderer.resize(canvasSize, visualScale)
+  }
+
+  getDebugSnapshot(): RendererDebugSnapshot {
+    return this.renderer.getDebugSnapshot()
   }
 
   private handleIncomingEvent(payload: AgentEventEnvelope): void {
