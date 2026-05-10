@@ -85,8 +85,11 @@ describe('Tauri window profile', () => {
       expect.arrayContaining([
         'core:window:allow-outer-position',
         'core:window:allow-scale-factor',
+        'core:window:allow-get-all-windows',
+        'core:window:allow-set-focus',
         'core:window:allow-set-position',
         'core:window:allow-set-size',
+        'core:window:allow-show',
       ]),
     )
   })

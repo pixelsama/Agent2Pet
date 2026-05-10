@@ -1,6 +1,6 @@
 <script lang="ts">
   import { LogicalSize, PhysicalPosition } from '@tauri-apps/api/dpi'
-  import { getCurrentWindow } from '@tauri-apps/api/window'
+  import { getCurrentWindow, Window as TauriWindow } from '@tauri-apps/api/window'
   import { onMount } from 'svelte'
   import { isDebugOverlayEnabled } from './app/display-mode'
   import { createDesktopPetLogger, type DesktopPetLogChannel } from './app/logger'
@@ -129,6 +129,27 @@
       await getCurrentWindow().startDragging()
     } catch (error) {
       logger.warn('app', 'failed to start desktop pet window drag', error)
+    }
+  }
+
+  async function openManagerWindow(event: MouseEvent): Promise<void> {
+    if (!isTauriEnvironment()) {
+      return
+    }
+
+    event.preventDefault()
+
+    try {
+      const managerWindow = await TauriWindow.getByLabel('manager')
+      if (!managerWindow) {
+        logger.warn('window', 'manager window is not available')
+        return
+      }
+
+      await managerWindow.show()
+      await managerWindow.setFocus()
+    } catch (error) {
+      logger.warn('window', 'failed to open manager window', error)
     }
   }
 
@@ -489,6 +510,7 @@
       class="pet-stage"
       aria-label="Desktop pet"
       data-tauri-drag-region
+      ondblclick={openManagerWindow}
       onpointerdown={startWindowDrag}
     >
       {#if showDebugOverlay}
