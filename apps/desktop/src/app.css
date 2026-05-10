@@ -139,18 +139,29 @@ canvas {
   box-sizing: border-box;
 }
 
+.manager-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 34px;
+  min-height: 28px;
+  cursor: default;
+}
+
 .window-controls {
   display: flex;
   gap: 9px;
-  height: 18px;
   align-items: center;
 }
 
 .control {
   width: 12px;
   height: 12px;
+  min-width: 12px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgba(16, 24, 40, 0.08);
+  cursor: pointer;
 }
 
 .control.red {
@@ -166,7 +177,7 @@ canvas {
 }
 
 .manager-title {
-  margin: -40px 0 8px 96px;
+  margin: 0;
   color: #2d3543;
   font-size: 14px;
   font-weight: 700;

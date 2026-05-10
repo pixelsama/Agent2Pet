@@ -294,6 +294,56 @@
     }
   }
 
+  async function startManagerDrag(event: PointerEvent): Promise<void> {
+    if (event.button !== 0 || !isTauriEnvironment()) {
+      return
+    }
+
+    event.preventDefault()
+
+    try {
+      await TauriWindow.getCurrent().startDragging()
+    } catch {
+      showToast('窗口拖动暂不可用。', 'error')
+    }
+  }
+
+  async function hideManagerWindow(): Promise<void> {
+    if (!isTauriEnvironment()) {
+      return
+    }
+
+    try {
+      await TauriWindow.getCurrent().hide()
+    } catch {
+      showToast('关闭管理窗口失败。', 'error')
+    }
+  }
+
+  async function minimizeManagerWindow(): Promise<void> {
+    if (!isTauriEnvironment()) {
+      return
+    }
+
+    try {
+      await TauriWindow.getCurrent().minimize()
+    } catch {
+      showToast('最小化窗口失败。', 'error')
+    }
+  }
+
+  async function toggleManagerMaximize(): Promise<void> {
+    if (!isTauriEnvironment()) {
+      return
+    }
+
+    try {
+      await TauriWindow.getCurrent().toggleMaximize()
+    } catch {
+      showToast('切换窗口大小失败。', 'error')
+    }
+  }
+
   function handleFloatingContextMenu(event: MouseEvent, agentId: string): void {
     event.preventDefault()
     contextMenu = {
@@ -359,7 +409,7 @@
   }
 
   async function syncMainPetWindow(): Promise<void> {
-    if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) {
+    if (!isTauriEnvironment()) {
       return
     }
 
@@ -382,19 +432,47 @@
   function errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : '操作失败，请重试。'
   }
+
+  function isTauriEnvironment(): boolean {
+    return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+  }
 </script>
 
 <svelte:window on:click={() => (contextMenu = null)} />
 
 <main class="manager-shell">
   <aside class="manager-sidebar" aria-label="Agent2Pet 管理导航">
-    <div class="window-controls" aria-hidden="true" data-tauri-drag-region>
-      <span class="control red"></span>
-      <span class="control yellow"></span>
-      <span class="control green"></span>
+    <div
+      class="manager-titlebar"
+      role="presentation"
+      data-tauri-drag-region
+      on:pointerdown={startManagerDrag}
+    >
+      <div class="window-controls" aria-label="窗口控制">
+        <button
+          type="button"
+          class="control red"
+          aria-label="关闭管理窗口"
+          on:pointerdown|stopPropagation
+          on:click={hideManagerWindow}
+        ></button>
+        <button
+          type="button"
+          class="control yellow"
+          aria-label="最小化管理窗口"
+          on:pointerdown|stopPropagation
+          on:click={minimizeManagerWindow}
+        ></button>
+        <button
+          type="button"
+          class="control green"
+          aria-label="最大化或还原管理窗口"
+          on:pointerdown|stopPropagation
+          on:click={toggleManagerMaximize}
+        ></button>
+      </div>
+      <p class="manager-title">Agent2Pet</p>
     </div>
-
-    <p class="manager-title" data-tauri-drag-region>Agent2Pet</p>
 
     <nav class="manager-nav">
       {#each navItems as item}
@@ -422,7 +500,7 @@
   <section class="manager-content">
     {#if activeTab === 'pets'}
       <header class="manager-header">
-        <div data-tauri-drag-region>
+        <div role="presentation" data-tauri-drag-region on:pointerdown={startManagerDrag}>
           <h1>桌宠</h1>
           <p>管理已添加的桌宠模型与绑定情况</p>
         </div>
@@ -480,7 +558,7 @@
       <p class="manager-footnote">一个 Agent 可绑定一个桌宠；未绑定的桌宠可在 Agent 页面分配。</p>
     {:else if activeTab === 'agents'}
       <header class="manager-header">
-        <div data-tauri-drag-region>
+        <div role="presentation" data-tauri-drag-region on:pointerdown={startManagerDrag}>
           <h1>Agent</h1>
           <p>管理已接入的 Agent 与桌宠绑定关系</p>
         </div>
@@ -579,7 +657,7 @@
       </section>
     {:else}
       <header class="manager-header">
-        <div data-tauri-drag-region>
+        <div role="presentation" data-tauri-drag-region on:pointerdown={startManagerDrag}>
           <h1>设置</h1>
           <p>调整 Agent2Pet 的基础行为</p>
         </div>

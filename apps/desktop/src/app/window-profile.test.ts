@@ -84,6 +84,7 @@ describe('Tauri window profile', () => {
     expect(readDefaultCapability().permissions).toEqual(
       expect.arrayContaining([
         'core:window:allow-hide',
+        'core:window:allow-minimize',
         'core:window:allow-outer-position',
         'core:window:allow-scale-factor',
         'core:window:allow-get-all-windows',
@@ -91,6 +92,8 @@ describe('Tauri window profile', () => {
         'core:window:allow-set-position',
         'core:window:allow-set-size',
         'core:window:allow-show',
+        'core:window:allow-start-dragging',
+        'core:window:allow-toggle-maximize',
       ]),
     )
   })
