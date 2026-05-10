@@ -1,5 +1,6 @@
 mod config;
 mod event_server;
+mod frontend_log;
 mod platform;
 mod protocol;
 mod state;
@@ -19,7 +20,7 @@ pub fn run() {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
-                        .level(log::LevelFilter::Info)
+                        .level(log::LevelFilter::Trace)
                         .build(),
                 )?;
             }
@@ -31,6 +32,7 @@ pub fn run() {
 
             Ok(())
         })
+        .invoke_handler(tauri::generate_handler![frontend_log::write_frontend_log])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

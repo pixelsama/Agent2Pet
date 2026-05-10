@@ -4,6 +4,7 @@
   import { onMount } from 'svelte'
   import { isDebugOverlayEnabled } from './app/display-mode'
   import { createDesktopPetLogger, type DesktopPetLogChannel } from './app/logger'
+  import { createTauriLogSink } from './app/tauri-log-sink'
   import {
     calculateAnchoredWindowPosition,
     petZoomSizeForScale,
@@ -64,6 +65,7 @@
   const logger = createDesktopPetLogger({
     env: import.meta.env,
     search: locationSearch,
+    sink: createTauriLogSink(),
   })
   const zoomObservationChannels: DesktopPetLogChannel[] = ['zoom', 'layout', 'renderer', 'window']
   const showDebugOverlay = isDebugOverlayEnabled(

@@ -10,6 +10,19 @@ Do not add permanent ad hoc `console.log` calls directly in feature code. New fr
 apps/desktop/src/app/logger.ts
 ```
 
+When running inside Tauri, frontend logs are forwarded through:
+
+```text
+apps/desktop/src/app/tauri-log-sink.ts
+apps/desktop/src-tauri/src/frontend_log.rs
+```
+
+This writes enabled frontend observations to the normal Tauri log file, for example:
+
+```text
+~/Library/Logs/com.pixelsama.desktoppet/Agent Desktop Pet.log
+```
+
 Rust-side logs should continue to use the `log` crate so the Tauri log plugin can control output by level.
 
 ## Frontend Configuration
