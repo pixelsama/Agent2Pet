@@ -35,6 +35,7 @@
   }
 
   let shell: HTMLElement
+  let stage: HTMLElement
   let canvas: HTMLCanvasElement
   let controller: PetController | null = null
   let gestureStartScale: number | null = null
@@ -49,6 +50,7 @@
   let targetZoomScale = 1
   let zoomScale = 1
   let zoomDimensions = petZoomSizeForScale(zoomScale)
+  let zoomDebug = ''
   const showDebugOverlay = isDebugOverlayEnabled(
     import.meta.env,
     typeof window === 'undefined' ? '' : window.location.search,
@@ -75,6 +77,7 @@
       .init()
       .then(() => {
         controller?.resize(zoomDimensions.canvasSize, zoomScale)
+        requestAnimationFrame(updateZoomDebugSnapshot)
       })
       .catch((error: unknown) => {
         console.error('failed to initialize desktop pet', error)
@@ -83,6 +86,8 @@
           error: error instanceof Error ? error.message : 'failed to initialize desktop pet',
         }
       })
+
+    requestAnimationFrame(updateZoomDebugSnapshot)
 
     return () => {
       teardownZoom()
@@ -181,6 +186,8 @@
       .catch((error) => {
         console.warn('failed to resize desktop pet window', error)
       })
+
+    requestAnimationFrame(updateZoomDebugSnapshot)
   }
 
   function scheduleVisualZoom(nextScale: number): void {
@@ -202,6 +209,7 @@
     pendingVisualZoomScale = null
     zoomScale = nextScale
     zoomDimensions = petZoomSizeForScale(zoomScale)
+    requestAnimationFrame(updateZoomDebugSnapshot)
   }
 
   async function scheduleAnchoredNativeZoom(
@@ -327,8 +335,44 @@
       `--pet-canvas-size: ${zoomDimensions.canvasSize}px`,
       `--pet-shell-padding: ${zoomDimensions.padding}px`,
       `--pet-stage-size: ${zoomDimensions.stageSize}px`,
-      `--pet-visual-scale: ${zoomScale}`,
     ].join('; ')
+  }
+
+  function updateZoomDebugSnapshot(): void {
+    if (!showDebugOverlay || !shell || !stage || !canvas) {
+      return
+    }
+
+    const shellRect = shell.getBoundingClientRect()
+    const stageRect = stage.getBoundingClientRect()
+    const canvasRect = canvas.getBoundingClientRect()
+    const rendererDebug = controller?.getDebugSnapshot()
+
+    zoomDebug = [
+      `zoom ${zoomScale.toFixed(3)} target ${targetZoomScale.toFixed(3)}`,
+      `shell rect ${fmtRect(shellRect)} client ${shell.clientWidth}x${shell.clientHeight}`,
+      `stage rect ${fmtRect(stageRect)} client ${stage.clientWidth}x${stage.clientHeight}`,
+      `canvas rect ${fmtRect(canvasRect)} client ${canvas.clientWidth}x${canvas.clientHeight} attr ${canvas.width}x${canvas.height}`,
+      rendererDebug
+        ? `scene pos ${fmtPoint(rendererDebug.scenePosition)} scale ${rendererDebug.sceneScale.toFixed(3)} sprite ${fmtBounds(rendererDebug.spriteBounds)} local ${fmtBounds(rendererDebug.spriteLocalBounds)}`
+        : 'scene unavailable',
+    ].join('\n')
+  }
+
+  function fmtRect(rect: DOMRect): string {
+    return `${rect.width.toFixed(1)}x${rect.height.toFixed(1)} @ ${rect.left.toFixed(1)},${rect.top.toFixed(1)}`
+  }
+
+  function fmtPoint(point: { x: number; y: number }): string {
+    return `${point.x.toFixed(1)},${point.y.toFixed(1)}`
+  }
+
+  function fmtBounds(bounds: { x: number; y: number; width: number; height: number } | null): string {
+    if (!bounds) {
+      return 'n/a'
+    }
+
+    return `${bounds.width.toFixed(1)}x${bounds.height.toFixed(1)} @ ${bounds.x.toFixed(1)},${bounds.y.toFixed(1)}`
   }
 </script>
 
@@ -346,6 +390,7 @@
   {/if}
 
   <section
+    bind:this={stage}
     class="pet-stage"
     aria-label="Desktop pet"
     data-tauri-drag-region
@@ -367,6 +412,9 @@
     <aside class="debug-overlay" aria-live="polite">
       <strong>{state.petName}</strong>
       <span>{state.ready ? `${state.status} · ${state.animation}` : 'booting renderer'}</span>
+      {#if zoomDebug}
+        <pre>{zoomDebug}</pre>
+      {/if}
       {#if state.error}
         <p>{state.error}</p>
       {/if}
