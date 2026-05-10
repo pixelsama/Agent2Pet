@@ -74,7 +74,8 @@ describe('Tauri window profile', () => {
       height: 760,
       resizable: true,
       title: 'Agent2Pet Manager',
-      transparent: false,
+      shadow: false,
+      transparent: true,
       visible: false,
       width: 1180,
     })
