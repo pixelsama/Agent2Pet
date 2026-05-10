@@ -5,6 +5,7 @@
   import { isDebugOverlayEnabled } from './app/display-mode'
   import { createDesktopPetLogger, type DesktopPetLogChannel } from './app/logger'
   import { createTauriLogSink } from './app/tauri-log-sink'
+  import { resolveAppViewMode } from './app/view-mode'
   import {
     calculateAnchoredWindowPosition,
     petZoomSizeForScale,
@@ -12,6 +13,7 @@
     scaleFromWheel,
   } from './app/pet-zoom'
   import { PetController, type ViewState } from './app/pet-controller'
+  import ManagerWindow from './ui/ManagerWindow.svelte'
   import SpeechBubble from './ui/SpeechBubble.svelte'
 
   type WebKitGestureEvent = Event & {
@@ -62,6 +64,7 @@
   let zoomScale = 1
   let zoomDimensions = petZoomSizeForScale(zoomScale)
   const locationSearch = typeof window === 'undefined' ? '' : window.location.search
+  const appViewMode = resolveAppViewMode(locationSearch)
   const logger = createDesktopPetLogger({
     env: import.meta.env,
     search: locationSearch,
@@ -82,6 +85,10 @@
   }
 
   onMount(() => {
+    if (appViewMode === 'manager') {
+      return
+    }
+
     const teardownZoom = setupZoomListeners()
 
     controller = new PetController(canvas, (nextState) => {
@@ -461,45 +468,49 @@
   }
 </script>
 
-<main
-  bind:this={shell}
-  class:debug-mode={showDebugOverlay}
-  class="pet-shell"
-  data-tauri-drag-region
-  style={zoomStyle()}
->
-  {#if showDebugOverlay}
-    <section class="bubble-layer">
-      <SpeechBubble message={state.message} />
-    </section>
-  {/if}
-
-  <section
-    bind:this={stage}
-    class="pet-stage"
-    aria-label="Desktop pet"
+{#if appViewMode === 'manager'}
+  <ManagerWindow />
+{:else}
+  <main
+    bind:this={shell}
+    class:debug-mode={showDebugOverlay}
+    class="pet-shell"
     data-tauri-drag-region
-    onpointerdown={startWindowDrag}
+    style={zoomStyle()}
   >
     {#if showDebugOverlay}
-      <div class="glow" aria-hidden="true"></div>
+      <section class="bubble-layer">
+        <SpeechBubble message={state.message} />
+      </section>
     {/if}
-    <canvas
-      bind:this={canvas}
-      width={zoomDimensions.canvasSize}
-      height={zoomDimensions.canvasSize}
-      class="pet-canvas"
-      data-tauri-drag-region
-    ></canvas>
-  </section>
 
-  {#if showDebugOverlay}
-    <aside class="debug-overlay" aria-live="polite">
-      <strong>{state.petName}</strong>
-      <span>{state.ready ? `${state.status} · ${state.animation}` : 'booting renderer'}</span>
-      {#if state.error}
-        <p>{state.error}</p>
+    <section
+      bind:this={stage}
+      class="pet-stage"
+      aria-label="Desktop pet"
+      data-tauri-drag-region
+      onpointerdown={startWindowDrag}
+    >
+      {#if showDebugOverlay}
+        <div class="glow" aria-hidden="true"></div>
       {/if}
-    </aside>
-  {/if}
-</main>
+      <canvas
+        bind:this={canvas}
+        width={zoomDimensions.canvasSize}
+        height={zoomDimensions.canvasSize}
+        class="pet-canvas"
+        data-tauri-drag-region
+      ></canvas>
+    </section>
+
+    {#if showDebugOverlay}
+      <aside class="debug-overlay" aria-live="polite">
+        <strong>{state.petName}</strong>
+        <span>{state.ready ? `${state.status} · ${state.animation}` : 'booting renderer'}</span>
+        {#if state.error}
+          <p>{state.error}</p>
+        {/if}
+      </aside>
+    {/if}
+  </main>
+{/if}

@@ -31,6 +31,25 @@
         "acceptFirstMouse": true,
         "alwaysOnTop": true,
         "shadow": false
+      },
+      {
+        "label": "manager",
+        "title": "Agent2Pet Manager",
+        "url": "/?view=manager",
+        "width": 1180,
+        "height": 760,
+        "minWidth": 760,
+        "minHeight": 520,
+        "maximizable": true,
+        "minimizable": true,
+        "closable": true,
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": false,
+        "transparent": false,
+        "visible": false,
+        "alwaysOnTop": false,
+        "shadow": true
       }
     ],
     "security": {

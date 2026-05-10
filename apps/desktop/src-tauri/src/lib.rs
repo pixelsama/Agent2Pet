@@ -40,8 +40,9 @@ pub fn run() {
 fn configure_tray(app: AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(&app, "show", "Show Pet", true, None::<&str>)?;
     let hide = MenuItem::with_id(&app, "hide", "Hide Pet", true, None::<&str>)?;
+    let manager = MenuItem::with_id(&app, "manager", "Open Manager", true, None::<&str>)?;
     let quit = MenuItem::with_id(&app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(&app, &[&show, &hide, &quit])?;
+    let menu = Menu::with_items(&app, &[&show, &hide, &manager, &quit])?;
 
     TrayIconBuilder::new()
         .menu(&menu)
@@ -56,6 +57,12 @@ fn configure_tray(app: AppHandle) -> tauri::Result<()> {
             "hide" => {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.hide();
+                }
+            }
+            "manager" => {
+                if let Some(window) = app.get_webview_window("manager") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
                 }
             }
             "quit" => {

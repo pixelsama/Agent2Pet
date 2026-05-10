@@ -7,7 +7,9 @@ type TauriWindowConfig = {
   acceptFirstMouse?: boolean
   alwaysOnTop?: boolean
   decorations?: boolean
+  height?: number
   label: string
+  title?: string
   maxHeight?: number
   maxWidth?: number
   minHeight?: number
@@ -15,6 +17,8 @@ type TauriWindowConfig = {
   resizable?: boolean
   shadow?: boolean
   transparent?: boolean
+  visible?: boolean
+  width?: number
 }
 
 type TauriConfig = {
@@ -59,6 +63,20 @@ describe('Tauri window profile', () => {
       resizable: false,
       shadow: false,
       transparent: true,
+    })
+  })
+
+  it('defines a hidden manager window for pet and Agent administration', () => {
+    const managerWindow = readTauriConfig().app.windows.find((window) => window.label === 'manager')
+
+    expect(managerWindow).toMatchObject({
+      decorations: false,
+      height: 760,
+      resizable: true,
+      title: 'Agent2Pet Manager',
+      transparent: false,
+      visible: false,
+      width: 1180,
     })
   })
 
