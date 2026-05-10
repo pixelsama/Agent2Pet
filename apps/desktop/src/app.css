@@ -25,9 +25,12 @@ canvas {
 }
 
 .pet-canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   width: var(--pet-canvas-size, 320px);
   height: var(--pet-canvas-size, 320px);
-  transform: scale(var(--pet-visual-scale, 1));
+  transform: translate(-50%, -50%) scale(var(--pet-visual-scale, 1));
   transform-origin: center;
 }
 
