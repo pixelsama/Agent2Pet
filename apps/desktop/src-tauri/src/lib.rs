@@ -1,3 +1,4 @@
+mod agent_registry;
 mod config;
 mod event_server;
 mod frontend_log;
@@ -5,13 +6,22 @@ mod platform;
 mod protocol;
 mod state;
 
+use std::sync::Arc;
+
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Manager,
+    AppHandle, Manager, State,
+};
+use tokio::sync::Mutex;
+
+use crate::{
+    agent_registry::{AgentRegistration, AgentRegistry},
+    config::AppConfig,
+    event_server::spawn_event_server,
 };
 
-use crate::{config::AppConfig, event_server::spawn_event_server};
+type SharedRegistry = Arc<Mutex<AgentRegistry>>;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,14 +38,60 @@ pub fn run() {
             let config = AppConfig::from_env();
             platform::configure_main_window(&app.handle())?;
             configure_tray(app.handle().clone())?;
-            spawn_event_server(app.handle().clone(), config);
+
+            // Resolve the persistent registry path inside the app data directory.
+            let registry_path = app
+                .path()
+                .app_data_dir()
+                .ok()
+                .map(|dir| dir.join("agent-registry.json"));
+
+            let registry = Arc::new(Mutex::new(AgentRegistry::new(registry_path)));
+            app.manage(registry.clone());
+
+            spawn_event_server(app.handle().clone(), config, registry);
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![frontend_log::write_frontend_log])
+        .invoke_handler(tauri::generate_handler![
+            frontend_log::write_frontend_log,
+            approve_agent,
+            reject_agent,
+            list_agents,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
+
+// ── Tauri commands ────────────────────────────────────────────────────────────
+
+#[tauri::command]
+async fn approve_agent(
+    source: String,
+    registry: State<'_, SharedRegistry>,
+) -> Result<bool, String> {
+    let mut reg = registry.lock().await;
+    Ok(reg.approve(&source))
+}
+
+#[tauri::command]
+async fn reject_agent(
+    source: String,
+    registry: State<'_, SharedRegistry>,
+) -> Result<bool, String> {
+    let mut reg = registry.lock().await;
+    Ok(reg.reject(&source))
+}
+
+#[tauri::command]
+async fn list_agents(
+    registry: State<'_, SharedRegistry>,
+) -> Result<Vec<AgentRegistration>, String> {
+    let reg = registry.lock().await;
+    Ok(reg.list().to_vec())
+}
+
+// ── Tray ─────────────────────────────────────────────────────────────────────
 
 fn configure_tray(app: AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(&app, "show", "Show Pet", true, None::<&str>)?;

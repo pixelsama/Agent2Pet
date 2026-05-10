@@ -1,6 +1,10 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
+  import { listen } from '@tauri-apps/api/event'
+  import { invoke } from '@tauri-apps/api/core'
   import { Window as TauriWindow } from '@tauri-apps/api/window'
   import {
+    addPendingAgent,
     addPet,
     allowPendingAgentWithPet,
     changeAgentPet,
@@ -94,6 +98,32 @@
   let draggingAgentId: string | null = null
   let dragOffset: FloatingPosition = { x: 0, y: 0 }
 
+  // Listen for real Agent registration events from Rust.
+  onMount(() => {
+    if (!isTauriEnvironment()) return
+
+    let unlisten: (() => void) | undefined
+
+    listen<{
+      id: string
+      name: string
+      agent_type: string
+      source: string
+      permissions: string[]
+      status: string
+    }>('agent-register', (event) => {
+      state = addPendingAgent(state, event.payload)
+      saveManagerState(storage, state)
+      // Switch to the agents tab so the user notices the pending request.
+      activeTab = 'agents'
+      showToast(`新的 Agent 注册请求：${event.payload.name}`)
+    }).then((fn) => {
+      unlisten = fn
+    })
+
+    return () => unlisten?.()
+  })
+
   $: pendingAgents = getPendingAgents(state)
   $: connectedAgents = getConnectedAgents(state)
   $: awakeAgents = getAwakeAgents(state)
@@ -163,6 +193,14 @@
 
   function rejectAgent(agent: AgentRecord): void {
     setState(rejectPendingAgent(state, agent.id))
+
+    // Notify Rust so the registry is updated.
+    if (isTauriEnvironment()) {
+      invoke('reject_agent', { source: agent.source }).catch(() => {
+        // Fire-and-forget: the local UI is already updated.
+      })
+    }
+
     closeModal()
     showToast(`已拒绝 ${agent.name} 的接入请求。`)
   }
@@ -176,6 +214,14 @@
     try {
       const result = allowPendingAgentWithPet(state, selectedModalAgent.id, selectedModalPetId)
       selectedAgentId = selectedModalAgent.id
+
+      // Notify Rust so the registry is updated.
+      if (isTauriEnvironment()) {
+        invoke('approve_agent', { source: selectedModalAgent.source }).catch(() => {
+          // Fire-and-forget: the local UI is already updated.
+        })
+      }
+
       setState(result.state)
       closeModal()
       showToast('已允许接入，并绑定桌宠。')
@@ -253,10 +299,10 @@
   function resetDemoData(): void {
     clearManagerState(storage)
     setState(createDefaultManagerState())
-    selectedAgentId = 'codex'
-    selectedPetId = 'robot-cat'
+    selectedAgentId = getConnectedAgents(state)[0]?.id ?? null
+    selectedPetId = state.pets[0]?.id ?? ''
     closeModal()
-    showToast('已恢复默认 Agent 与桌宠数据。')
+    showToast('已恢复默认桌宠数据。')
   }
 
   function toggleSetting(key: keyof ManagerSettings, checked: boolean): void {

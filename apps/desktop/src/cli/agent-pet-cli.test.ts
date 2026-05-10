@@ -1,6 +1,9 @@
 import {
   buildEventPayload,
+  buildRegisterPayload,
   createEventRequest,
+  createRegisterRequest,
+  createRegisterStatusRequest,
   parseCliArgs,
   runAgentPetCli,
 } from './agent-pet-cli.mjs'
@@ -286,5 +289,133 @@ describe('agent-pet CLI', () => {
 
     expect(stderr).toEqual(['event rejected (400): bad event'])
     expect(stdout).toEqual(['sent'])
+  })
+
+  // ── register command tests ────────────────────────────────────────────────
+
+  it('builds a register payload with all fields', () => {
+    const parsed = parseCliArgs([
+      'register',
+      '--source',
+      'codex-cli',
+      '--name',
+      'Codex',
+      '--agent-type',
+      'Coding Agent',
+      '--permissions',
+      '发送状态事件,显示气泡消息',
+    ])
+
+    expect(buildRegisterPayload(parsed)).toEqual({
+      source: 'codex-cli',
+      name: 'Codex',
+      agent_type: 'Coding Agent',
+      permissions: ['发送状态事件', '显示气泡消息'],
+    })
+  })
+
+  it('builds a minimal register payload with source only', () => {
+    const parsed = parseCliArgs(['register', '--source', 'my-agent'])
+
+    expect(buildRegisterPayload(parsed)).toEqual({ source: 'my-agent' })
+  })
+
+  it('uses env AGENT_PET_SOURCE as default source for register', () => {
+    const parsed = parseCliArgs(['register'])
+    const payload = buildRegisterPayload(parsed, { env: { AGENT_PET_SOURCE: 'env-agent' } })
+    expect(payload.source).toBe('env-agent')
+  })
+
+  it('creates a register POST request to /register', () => {
+    const parsed = parseCliArgs([
+      'register',
+      '--source',
+      'codex-cli',
+      '--port',
+      '7788',
+    ])
+
+    const req = createRegisterRequest(parsed)
+    expect(req.url).toBe('http://127.0.0.1:7788/register')
+    expect(req.init.method).toBe('POST')
+  })
+
+  it('creates a register-status GET request with source query param', () => {
+    const parsed = parseCliArgs(['register-status', '--source', 'codex-cli'])
+    const req = createRegisterStatusRequest(parsed)
+    expect(req.url).toBe('http://127.0.0.1:7788/register/status?source=codex-cli')
+    expect(req.init.method).toBe('GET')
+  })
+
+  it('prints dry-run register payload without calling fetch', async () => {
+    const stdout: string[] = []
+    const fetchEvent = vi.fn()
+
+    const exitCode = await runAgentPetCli(
+      ['register', '--source', 'codex', '--name', 'Codex', '--dry-run'],
+      {
+        stdout: (line: string) => stdout.push(line),
+        stderr: () => undefined,
+        fetch: fetchEvent,
+      },
+    )
+
+    expect(exitCode).toBe(0)
+    expect(fetchEvent).not.toHaveBeenCalled()
+    expect(JSON.parse(stdout.join('\n'))).toEqual({ source: 'codex', name: 'Codex' })
+  })
+
+  it('sends register request and formats the pending response', async () => {
+    const stdout: string[] = []
+    const fetchEvent = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        success: true,
+        agent_id: 'codex-cli',
+        status: 'pending',
+        message: '注册请求已提交，等待用户审批',
+      }),
+    })
+
+    const exitCode = await runAgentPetCli(['register', '--source', 'codex-cli'], {
+      stdout: (line: string) => stdout.push(line),
+      stderr: () => undefined,
+      fetch: fetchEvent,
+    })
+
+    expect(exitCode).toBe(0)
+    expect(fetchEvent).toHaveBeenCalledWith(
+      'http://127.0.0.1:7788/register',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(stdout[0]).toContain('pending')
+  })
+
+  it('sends register-status request and formats the connected response', async () => {
+    const stdout: string[] = []
+    const fetchEvent = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        agent_id: 'codex-cli',
+        status: 'connected',
+        message: '已通过审批',
+      }),
+    })
+
+    const exitCode = await runAgentPetCli(['register-status', '--source', 'codex-cli'], {
+      stdout: (line: string) => stdout.push(line),
+      stderr: () => undefined,
+      fetch: fetchEvent,
+    })
+
+    expect(exitCode).toBe(0)
+    expect(fetchEvent).toHaveBeenCalledWith(
+      'http://127.0.0.1:7788/register/status?source=codex-cli',
+      expect.objectContaining({ method: 'GET' }),
+    )
+    expect(stdout[0]).toContain('connected')
   })
 })

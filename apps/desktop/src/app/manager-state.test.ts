@@ -1,4 +1,5 @@
 import {
+  addPendingAgent,
   addPet,
   allowPendingAgentWithPet,
   changeAgentPet,
@@ -12,6 +13,7 @@ import {
   saveManagerState,
   updateSetting,
   wakeAgentPet,
+  type ManagerState,
   type StorageLike,
 } from './manager-state'
 
@@ -29,11 +31,52 @@ function createStorage(seed: Record<string, string> = {}): StorageLike {
   }
 }
 
+/**
+ * Returns a state fixture with a pending agent and a connected agent
+ * pre-populated, so the tests that exercise agent transitions have realistic
+ * data without depending on the hardcoded default demo data.
+ */
+function createStateWithAgents(): ManagerState {
+  let state = createDefaultManagerState()
+
+  // Add a pending agent.
+  state = addPendingAgent(state, {
+    id: 'codex-pending',
+    name: 'Codex',
+    agent_type: 'Coding Agent',
+    source: 'codex-cli-pending',
+    permissions: ['发送状态事件', '显示气泡消息'],
+  })
+
+  // Add a connected agent bound to robot-cat by going through the approval flow.
+  state = addPendingAgent(state, {
+    id: 'codex',
+    name: 'Codex',
+    agent_type: 'Coding Agent',
+    source: 'codex-cli',
+    permissions: ['发送状态事件', '显示气泡消息', '触发桌宠动作'],
+  })
+  const approved = allowPendingAgentWithPet(state, 'codex', 'robot-cat')
+  state = approved.state
+  // Wake the connected agent so it has an awake pet for downstream tests.
+  state = {
+    ...state,
+    agents: state.agents.map((a) =>
+      a.id === 'codex' ? { ...a, petDisplayStatus: 'awake' } : a,
+    ),
+    pets: state.pets.map((p) =>
+      p.id === 'robot-cat' ? { ...p, displayStatus: 'visible' } : p,
+    ),
+  }
+
+  return state
+}
+
 describe('manager state', () => {
-  it('loads default demo data when localStorage is empty', () => {
+  it('loads a clean default state (no demo agents) when localStorage is empty', () => {
     const state = loadManagerState(createStorage())
 
-    expect(state.agents.some((agent) => agent.connectionStatus === 'pending')).toBe(true)
+    expect(state.agents).toHaveLength(0)
     expect(state.pets).toHaveLength(4)
     expect(state.settings.showBubbleMessage).toBe(true)
   })
@@ -47,15 +90,51 @@ describe('manager state', () => {
     expect(loadManagerState(storage).settings.developerMode).toBe(true)
   })
 
+  it('addPendingAgent inserts a new pending agent', () => {
+    const state = createDefaultManagerState()
+    const next = addPendingAgent(state, {
+      id: 'my-agent',
+      name: 'My Agent',
+      agent_type: 'Test Agent',
+      source: 'my-agent-source',
+      permissions: ['发送状态事件'],
+    })
+
+    expect(next.agents).toHaveLength(1)
+    expect(next.agents[0].connectionStatus).toBe('pending')
+    expect(next.agents[0].source).toBe('my-agent-source')
+  })
+
+  it('addPendingAgent ignores duplicate sources', () => {
+    let state = createDefaultManagerState()
+    state = addPendingAgent(state, {
+      id: 'dup',
+      name: 'Dup',
+      agent_type: 'Test',
+      source: 'same-source',
+      permissions: [],
+    })
+    state = addPendingAgent(state, {
+      id: 'dup2',
+      name: 'Dup2',
+      agent_type: 'Test',
+      source: 'same-source',
+      permissions: [],
+    })
+
+    expect(state.agents).toHaveLength(1)
+  })
+
   it('rejects a pending Agent without removing connected Agents', () => {
-    const state = rejectPendingAgent(createDefaultManagerState(), 'codex-pending')
+    const state = rejectPendingAgent(createStateWithAgents(), 'codex-pending')
 
     expect(state.agents.find((agent) => agent.id === 'codex-pending')).toBeUndefined()
     expect(state.agents.find((agent) => agent.id === 'codex')).toBeDefined()
   })
 
   it('allows a pending Agent and binds an idle pet', () => {
-    const result = allowPendingAgentWithPet(createDefaultManagerState(), 'codex-pending', 'rabbit')
+    const base = createStateWithAgents()
+    const result = allowPendingAgentWithPet(base, 'codex-pending', 'rabbit')
     const agent = result.state.agents.find((item) => item.id === 'codex-pending')
     const pet = result.state.pets.find((item) => item.id === 'rabbit')
 
@@ -67,7 +146,8 @@ describe('manager state', () => {
   })
 
   it('wakes and rests an Agent pet without disconnecting the Agent', () => {
-    const sleeping = restAgentPet(createDefaultManagerState(), 'codex').state
+    const base = createStateWithAgents()
+    const sleeping = restAgentPet(base, 'codex').state
     const awake = wakeAgentPet(sleeping, 'codex').state
 
     expect(awake.agents.find((agent) => agent.id === 'codex')?.connectionStatus).toBe('connected')
@@ -80,7 +160,8 @@ describe('manager state', () => {
   })
 
   it('changes Agent pet binding and releases the previous pet', () => {
-    const state = changeAgentPet(createDefaultManagerState(), 'codex', 'rabbit').state
+    const base = createStateWithAgents()
+    const state = changeAgentPet(base, 'codex', 'rabbit').state
 
     expect(state.agents.find((agent) => agent.id === 'codex')?.boundPetId).toBe('rabbit')
     expect(state.pets.find((pet) => pet.id === 'robot-cat')?.boundAgentId).toBeNull()

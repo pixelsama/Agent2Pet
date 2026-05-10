@@ -2,19 +2,20 @@ use std::sync::Arc;
 
 use axum::{
     body::{to_bytes, Body},
-    extract::State,
+    extract::{Query, State},
     http::{header::AUTHORIZATION, HeaderMap, Request, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::post,
+    routing::{get, post},
     Json, Router,
 };
 use log::{error, info, warn};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 use tokio::{net::TcpListener, sync::Mutex};
 
 use crate::{
+    agent_registry::AgentRegistry,
     config::AppConfig,
     protocol::{
         validate_event, AgentEventEnvelope, ErrorBody, ErrorResponse, EventSuccessResponse,
@@ -28,6 +29,7 @@ pub struct ServerContext {
     pub app: AppHandle,
     pub config: AppConfig,
     pub runtime_state: Arc<Mutex<RuntimeState>>,
+    pub agent_registry: Arc<Mutex<AgentRegistry>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -47,12 +49,24 @@ struct FrontendEventPayload {
     metadata: Option<serde_json::Value>,
 }
 
-pub fn spawn_event_server(app: AppHandle, config: AppConfig) {
+/// Payload emitted to the frontend when a new agent registration arrives.
+#[derive(Clone, Serialize)]
+struct AgentRegisterPayload {
+    id: String,
+    name: String,
+    agent_type: String,
+    source: String,
+    permissions: Vec<String>,
+    status: String,
+}
+
+pub fn spawn_event_server(app: AppHandle, config: AppConfig, agent_registry: Arc<Mutex<AgentRegistry>>) {
     let runtime_state = Arc::new(Mutex::new(RuntimeState::default()));
     let context = ServerContext {
         app,
         config: config.clone(),
         runtime_state,
+        agent_registry,
     };
 
     tauri::async_runtime::spawn(async move {
@@ -67,6 +81,8 @@ pub fn spawn_event_server(app: AppHandle, config: AppConfig) {
 
         let app = Router::new()
             .route("/event", post(handle_event))
+            .route("/register", post(handle_register))
+            .route("/register/status", get(handle_register_status))
             .route_layer(middleware::from_fn(limit_request_body))
             .with_state(context);
 
@@ -77,6 +93,8 @@ pub fn spawn_event_server(app: AppHandle, config: AppConfig) {
         }
     });
 }
+
+// ── /event ────────────────────────────────────────────────────────────────────
 
 async fn handle_event(
     State(context): State<ServerContext>,
@@ -109,6 +127,18 @@ async fn handle_event(
             return validation_error_response(StatusCode::BAD_REQUEST, error);
         }
     };
+
+    // Source registration check (skipped in open mode).
+    if !context.config.open_mode {
+        let registry = context.agent_registry.lock().await;
+        if !registry.is_source_connected(&event.source) {
+            return error_response(
+                StatusCode::FORBIDDEN,
+                "agent_not_registered",
+                "this agent source is not registered or not yet approved",
+            );
+        }
+    }
 
     let resolved = {
         let mut state = context.runtime_state.lock().await;
@@ -156,6 +186,149 @@ async fn handle_event(
     )
         .into_response()
 }
+
+// ── /register ────────────────────────────────────────────────────────────────
+
+#[derive(Debug, Deserialize)]
+struct RegisterRequest {
+    name: Option<String>,
+    agent_type: Option<String>,
+    source: String,
+    permissions: Option<Vec<String>>,
+}
+
+#[derive(Serialize)]
+struct RegisterResponse {
+    success: bool,
+    agent_id: String,
+    status: String,
+    message: String,
+}
+
+async fn handle_register(
+    State(context): State<ServerContext>,
+    body: String,
+) -> impl IntoResponse {
+    let req: RegisterRequest = match serde_json::from_str(&body) {
+        Ok(r) => r,
+        Err(error) => {
+            warn!("invalid register json: {}", error);
+            return error_response(StatusCode::BAD_REQUEST, "invalid_json", "request body must be valid JSON");
+        }
+    };
+
+    if req.source.trim().is_empty() {
+        return error_response(StatusCode::BAD_REQUEST, "invalid_source", "source must be a non-empty string");
+    }
+
+    let name = req.name.unwrap_or_else(|| req.source.clone());
+    let agent_type = req.agent_type.unwrap_or_else(|| "Unknown Agent".to_string());
+    let permissions = req.permissions.unwrap_or_default();
+
+    let mut registry = context.agent_registry.lock().await;
+    let registration = registry.register(
+        name,
+        agent_type,
+        req.source.clone(),
+        permissions,
+    );
+
+    let status = registration.status.to_string();
+    let agent_id = registration.id.clone();
+    let message = match registration.status {
+        crate::agent_registry::AgentStatus::Pending => {
+            "注册请求已提交，等待用户审批".to_string()
+        }
+        crate::agent_registry::AgentStatus::Connected => {
+            "该 Agent 已注册并通过审批".to_string()
+        }
+        crate::agent_registry::AgentStatus::Rejected => {
+            "该 Agent 已被拒绝".to_string()
+        }
+    };
+
+    // Notify frontend about the new pending agent.
+    if registration.status == crate::agent_registry::AgentStatus::Pending {
+        // Clone the data needed before releasing the lock in the emit call.
+        let payload = AgentRegisterPayload {
+            id: agent_id.clone(),
+            name: registry.find_by_source(&req.source).unwrap().name.clone(),
+            agent_type: registry.find_by_source(&req.source).unwrap().agent_type.clone(),
+            source: req.source.clone(),
+            permissions: registry.find_by_source(&req.source).unwrap().permissions.clone(),
+            status: status.clone(),
+        };
+        drop(registry);
+
+        if let Err(err) = context.app.emit("agent-register", payload) {
+            warn!("failed to emit agent-register event: {}", err);
+        }
+    } else {
+        drop(registry);
+    }
+
+    let http_status = if status == "pending" {
+        StatusCode::CREATED
+    } else {
+        StatusCode::OK
+    };
+
+    (
+        http_status,
+        Json(RegisterResponse {
+            success: true,
+            agent_id,
+            status,
+            message,
+        }),
+    )
+        .into_response()
+}
+
+// ── /register/status ─────────────────────────────────────────────────────────
+
+#[derive(Deserialize)]
+struct StatusQuery {
+    source: String,
+}
+
+#[derive(Serialize)]
+struct StatusResponse {
+    success: bool,
+    agent_id: String,
+    status: String,
+    message: String,
+}
+
+async fn handle_register_status(
+    State(context): State<ServerContext>,
+    Query(query): Query<StatusQuery>,
+) -> impl IntoResponse {
+    let registry = context.agent_registry.lock().await;
+    match registry.find_by_source(&query.source) {
+        Some(agent) => {
+            let status = agent.status.to_string();
+            let message = match agent.status {
+                crate::agent_registry::AgentStatus::Pending => "等待用户审批".to_string(),
+                crate::agent_registry::AgentStatus::Connected => "已通过审批".to_string(),
+                crate::agent_registry::AgentStatus::Rejected => "已被拒绝".to_string(),
+            };
+            (
+                StatusCode::OK,
+                Json(StatusResponse {
+                    success: true,
+                    agent_id: agent.id.clone(),
+                    status,
+                    message,
+                }),
+            )
+                .into_response()
+        }
+        None => error_response(StatusCode::NOT_FOUND, "agent_not_found", "no agent registered with this source"),
+    }
+}
+
+// ── Middleware & helpers ──────────────────────────────────────────────────────
 
 async fn limit_request_body(request: Request<Body>, next: Next) -> Response {
     const MAX_BODY_BYTES: usize = 32 * 1024;

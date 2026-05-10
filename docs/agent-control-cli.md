@@ -59,24 +59,45 @@ DESKTOP_PET_EVENT_TOKEN=<token>
 | `--no-timestamp` | 不自动添加 `timestamp`。 |
 | `-h, --help` | 查看帮助。 |
 
+## Agent 注册流程
+
+从 v0.2 起，`/event` 端点默认要求 Agent 先注册并经过用户审批。未注册的 source 会收到 `403 agent_not_registered`。
+
+```text
+1. Agent 调用 register      → 桌宠收到注册请求，状态为 pending
+2. 用户在管理界面点击「允许」  → Agent 状态变为 connected
+3. Agent 正常发送事件命令     → 正常处理
+```
+
+**开发阶段绕过注册：**
+
+```bash
+AGENT_PET_OPEN_MODE=true npx tauri dev
+```
+
+设置后，所有 source 均可直接发送事件，无需注册。
+
 ## 新增命令
 
-| CLI 命令 | 发送事件 | 作用 |
+| CLI 命令 | 端点 | 作用 |
 | --- | --- | --- |
-| `idle` | `idle` | 让桌宠回到空闲状态。 |
-| `start` | `task_started` | 通知桌宠 Agent 收到/开始一个任务，通常进入思考状态。 |
-| `task-started` | `task_started` | `start` 的协议命名别名，方便 Agent 按事件名调用。 |
-| `progress` | `task_progress` | 更新任务进展，可搭配 `--stage`、`--progress`、`--mood`、`--message`。 |
-| `task-progress` | `task_progress` | `progress` 的协议命名别名。 |
-| `wait` | `waiting_user` | 通知桌宠当前等待用户输入。 |
-| `waiting` | `waiting_user` | `wait` 的可读别名。 |
-| `waiting-user` | `waiting_user` | `wait` 的协议命名别名。 |
-| `finish` | `task_finished` | 通知桌宠任务结束，映射到成功完成状态。 |
-| `task-finished` | `task_finished` | `finish` 的协议命名别名。 |
-| `success` | `success` | 通知桌宠任务成功，播放成功状态。 |
-| `error` | `error` | 通知桌宠任务失败或遇到错误，播放错误状态。 |
-| `heartbeat` | `heartbeat` | 刷新当前活跃状态，避免长任务期间视觉状态过期。 |
-| `send --event <type>` | 自定义 | 直接发送协议事件，适合新 Agent 在协议范围内做精细控制。 |
+| `register` | `POST /register` | 向桌宠发送注册请求。 |
+| `register-status` | `GET /register/status?source=…` | 查询注册状态（pending / connected / rejected）。 |
+| `idle` | `POST /event` | 让桌宠回到空闲状态。 |
+| `start` | `POST /event` | 通知桌宠 Agent 收到/开始一个任务，通常进入思考状态。 |
+| `task-started` | `POST /event` | `start` 的协议命名别名，方便 Agent 按事件名调用。 |
+| `progress` | `POST /event` | 更新任务进展，可搭配 `--stage`、`--progress`、`--mood`、`--message`。 |
+| `task-progress` | `POST /event` | `progress` 的协议命名别名。 |
+| `wait` | `POST /event` | 通知桌宠当前等待用户输入。 |
+| `waiting` | `POST /event` | `wait` 的可读别名。 |
+| `waiting-user` | `POST /event` | `wait` 的协议命名别名。 |
+| `finish` | `POST /event` | 通知桌宠任务结束，映射到成功完成状态。 |
+| `task-finished` | `POST /event` | `finish` 的协议命名别名。 |
+| `success` | `POST /event` | 通知桌宠任务成功，播放成功状态。 |
+| `error` | `POST /event` | 通知桌宠任务失败或遇到错误，播放错误状态。 |
+| `heartbeat` | `POST /event` | 刷新当前活跃状态，避免长任务期间视觉状态过期。 |
+| `send --event <type>` | `POST /event` | 直接发送协议事件，适合新 Agent 在协议范围内做精细控制。 |
+
 
 ## 示例
 
@@ -128,15 +149,37 @@ npm run pet -- progress --stage testing --progress 0.8 --dry-run
 DESKTOP_PET_EVENT_TOKEN=local-secret npm run pet -- heartbeat
 ```
 
+Agent 注册完整流程：
+
+```bash
+# 1. 注册（首次运行，用户需在管理界面审批）
+npm run pet -- register \
+  --source codex \
+  --name "Codex" \
+  --agent-type "Coding Agent" \
+  --permissions "发送状态事件,显示气泡消息"
+# → register: codex → pending (注册请求已提交，等待用户审批)
+
+# 2. 查询注册状态
+npm run pet -- register-status --source codex
+# → status: codex → connected (已通过审批)
+
+# 3. 注册通过后，正常发送事件
+npm run pet -- start --source codex -m "收到新任务"
+```
+
 ## 对其他 Agent 的建议
 
 其他 Agent 应优先调用这些标准命令，而不是手写 `curl`：
 
-1. 任务开始时调用 `start`。
-2. 长任务中用 `progress` 持续更新 `stage`、`progress` 和 `message`。
-3. 需要用户输入时调用 `wait` 或 `waiting-user`。
-4. 成功结束调用 `success` 或 `finish`。
-5. 失败时调用 `error`，必要时加 `--priority high`。
-6. 长时间没有明显进度但任务仍活跃时调用 `heartbeat`。
+1. 首次运行时调用 `register` 完成注册，等待用户审批。
+2. 用 `register-status` 轮询注册状态，确认 `connected` 后再发送事件。
+3. 任务开始时调用 `start`。
+4. 长任务中用 `progress` 持续更新 `stage`、`progress` 和 `message`。
+5. 需要用户输入时调用 `wait` 或 `waiting-user`。
+6. 成功结束调用 `success` 或 `finish`。
+7. 失败时调用 `error`，必要时加 `--priority high`。
+8. 长时间没有明显进度但任务仍活跃时调用 `heartbeat`。
 
 这样可以让不同 Agent 使用同一套桌宠控制语义，也让未来协议扩展更容易保持兼容。
+

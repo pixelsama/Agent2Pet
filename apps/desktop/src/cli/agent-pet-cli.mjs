@@ -21,12 +21,18 @@ const COMMAND_EVENTS = new Map([
   ['heartbeat', 'heartbeat'],
 ])
 
+/** Commands that talk to /register or /register/status instead of /event. */
+const REGISTER_COMMANDS = new Set(['register', 'register-status'])
+
 const VALUE_OPTIONS = new Set([
+  '--agent-type',
   '--event',
   '--host',
   '--metadata',
   '--message',
   '--mood',
+  '--name',
+  '--permissions',
   '--port',
   '--priority',
   '--progress',
@@ -117,6 +123,23 @@ export function buildEventPayload(parsed, runtime = {}) {
   return payload
 }
 
+export function buildRegisterPayload(parsed, runtime = {}) {
+  const options = parsed.options
+  const source = options.source ?? runtime.env?.AGENT_PET_SOURCE ?? DEFAULT_SOURCE
+  const payload = { source }
+
+  if (options.name) payload.name = options.name
+  if (options.agentType) payload.agent_type = options.agentType
+  if (options.permissions) {
+    payload.permissions = options.permissions
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean)
+  }
+
+  return payload
+}
+
 export function createEventRequest(parsed, runtime = {}) {
   const payload = buildEventPayload(parsed, runtime)
   const token = parsed.options.token ?? runtime.env?.DESKTOP_PET_EVENT_TOKEN
@@ -138,6 +161,41 @@ export function createEventRequest(parsed, runtime = {}) {
   }
 }
 
+export function createRegisterRequest(parsed, runtime = {}) {
+  const payload = buildRegisterPayload(parsed, runtime)
+  const token = parsed.options.token ?? runtime.env?.DESKTOP_PET_EVENT_TOKEN
+  const headers = { 'Content-Type': 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  return {
+    url: registerUrl(parsed.options),
+    init: {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    },
+  }
+}
+
+export function createRegisterStatusRequest(parsed, runtime = {}) {
+  const options = parsed.options
+  const source = options.source ?? runtime.env?.AGENT_PET_SOURCE ?? DEFAULT_SOURCE
+  const base = registerUrl(options)
+  // Replace /register with /register/status
+  const url = base.replace(/\/register$/, '/register/status') + `?source=${encodeURIComponent(source)}`
+  const token = options.token ?? runtime.env?.DESKTOP_PET_EVENT_TOKEN
+  const headers = {}
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  return {
+    url,
+    init: {
+      method: 'GET',
+      headers,
+    },
+  }
+}
+
 export async function runAgentPetCli(argv, runtime = {}) {
   const stdout = runtime.stdout ?? console.log
   const stderr = runtime.stderr ?? console.error
@@ -155,6 +213,44 @@ export async function runAgentPetCli(argv, runtime = {}) {
       return 0
     }
 
+    // ── register ──────────────────────────────────────────────────────────────
+    if (parsed.command === 'register') {
+      const payload = buildRegisterPayload(parsed, runtime)
+
+      if (parsed.options.dryRun) {
+        stdout(JSON.stringify(payload, null, 2))
+        return 0
+      }
+
+      const request = createRegisterRequest(parsed, runtime)
+      const response = await fetchWithTimeout(request.url, request.init, parsed.options.timeoutMs, runtime)
+      const body = await safeJson(response)
+
+      if (!response.ok || body?.success === false) {
+        stderr(formatError(response.status, body))
+        return 1
+      }
+
+      stdout(formatRegisterSuccess(body))
+      return 0
+    }
+
+    // ── register-status ───────────────────────────────────────────────────────
+    if (parsed.command === 'register-status') {
+      const request = createRegisterStatusRequest(parsed, runtime)
+      const response = await fetchWithTimeout(request.url, request.init, parsed.options.timeoutMs, runtime)
+      const body = await safeJson(response)
+
+      if (!response.ok || body?.success === false) {
+        stderr(formatError(response.status, body))
+        return 1
+      }
+
+      stdout(formatRegisterStatusSuccess(body))
+      return 0
+    }
+
+    // ── regular event commands ────────────────────────────────────────────────
     const payload = buildEventPayload(parsed, runtime)
 
     if (parsed.options.dryRun) {
@@ -183,6 +279,8 @@ export function helpText() {
   return `Usage: agent-pet <command> [options]
 
 Commands:
+  register             Register this agent with the pet (awaits approval)
+  register-status      Query registration status for a source
   idle                 Set pet to idle
   start                Send task_started
   progress             Send task_progress
@@ -197,7 +295,10 @@ Aliases:
   task-started, task-progress, waiting-user, task-finished
 
 Options:
-  --source <name>        Event source, default AGENT_PET_SOURCE or agent-pet-cli
+  --source <name>        Agent source / unique ID (default AGENT_PET_SOURCE or agent-pet-cli)
+  --name <name>          Agent display name (register only)
+  --agent-type <type>    Agent type, e.g. "Coding Agent" (register only)
+  --permissions <list>   Comma-separated permission list (register only)
   --session-id <id>      Session identifier
   --task-id <id>         Task identifier
   -m, --message <text>   Speech bubble message
@@ -210,7 +311,7 @@ Options:
   --token <token>        Bearer token, default DESKTOP_PET_EVENT_TOKEN
   --host <host>          Event host, default 127.0.0.1
   --port <port>          Event port, default 7788
-  --url <url>            Full event endpoint URL
+  --url <url>            Full endpoint URL (overrides host/port for /event; for register commands the path is replaced automatically)
   --timeout-ms <ms>      Request timeout, default 5000
   --dry-run              Print payload without sending
   --no-timestamp         Do not add timestamp
@@ -262,6 +363,11 @@ function validateParsedOptions(command, options) {
   if (command === 'send' && !options.event) {
     throw new Error('send requires --event <event>')
   }
+
+  // register / register-status require a source
+  if (REGISTER_COMMANDS.has(command) && options.source !== undefined && options.source.trim() === '') {
+    throw new Error('--source must not be empty')
+  }
 }
 
 function parseMetadata(value) {
@@ -302,15 +408,29 @@ function assignIfPresent(target, key, value) {
   }
 }
 
+function baseUrl(options) {
+  if (options.url) {
+    return options.url
+  }
+  const host = options.host ?? DEFAULT_HOST
+  const port = options.port ?? DEFAULT_PORT
+  return `http://${host}:${port}`
+}
+
 function eventUrl(options) {
   if (options.url) {
     return options.url
   }
+  return `${baseUrl(options)}/event`
+}
 
-  const host = options.host ?? DEFAULT_HOST
-  const port = options.port ?? DEFAULT_PORT
-
-  return `http://${host}:${port}/event`
+function registerUrl(options) {
+  if (options.url) {
+    // Strip any trailing path from a custom URL so we can append /register.
+    const base = options.url.replace(/\/[^/]*$/, '')
+    return `${base}/register`
+  }
+  return `${baseUrl(options)}/register`
 }
 
 async function fetchWithTimeout(url, init, timeoutMs = DEFAULT_TIMEOUT_MS, runtime = {}) {
@@ -352,6 +472,20 @@ function formatSuccess(body) {
   }
 
   return 'sent'
+}
+
+function formatRegisterSuccess(body) {
+  if (body?.status && body?.agent_id) {
+    return `register: ${body.agent_id} → ${body.status} (${body.message ?? ''})`
+  }
+  return 'registered'
+}
+
+function formatRegisterStatusSuccess(body) {
+  if (body?.status && body?.agent_id) {
+    return `status: ${body.agent_id} → ${body.status} (${body.message ?? ''})`
+  }
+  return 'ok'
 }
 
 function formatError(status, body) {

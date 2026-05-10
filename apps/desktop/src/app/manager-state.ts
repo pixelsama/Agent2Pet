@@ -57,82 +57,37 @@ const DEFAULT_LAST_ACTIVITY = '刚刚'
 
 export function createDefaultManagerState(): ManagerState {
   return {
-    agents: [
-      {
-        id: 'codex-pending',
-        name: 'Codex',
-        type: 'Coding Agent',
-        source: '本机 CLI',
-        connectionStatus: 'pending',
-        boundPetId: null,
-        petDisplayStatus: 'sleeping',
-        lastActivity: DEFAULT_LAST_ACTIVITY,
-        permissions: ['发送状态事件', '显示气泡消息', '触发桌宠动作'],
-      },
-      {
-        id: 'codex',
-        name: 'Codex',
-        type: 'Coding Agent',
-        source: '本机 CLI',
-        connectionStatus: 'connected',
-        boundPetId: 'robot-cat',
-        petDisplayStatus: 'awake',
-        lastActivity: DEFAULT_LAST_ACTIVITY,
-        permissions: ['发送状态事件', '显示气泡消息', '触发桌宠动作'],
-      },
-      {
-        id: 'claude',
-        name: 'Claude',
-        type: 'Coding Agent',
-        source: '本机 CLI',
-        connectionStatus: 'connected',
-        boundPetId: 'kitsune',
-        petDisplayStatus: 'sleeping',
-        lastActivity: DEFAULT_LAST_ACTIVITY,
-        permissions: ['发送状态事件', '显示气泡消息', '触发桌宠动作'],
-      },
-      {
-        id: 'gemini',
-        name: 'Gemini CLI',
-        type: 'Coding Agent',
-        source: '本机 CLI',
-        connectionStatus: 'connected',
-        boundPetId: 'snow',
-        petDisplayStatus: 'sleeping',
-        lastActivity: DEFAULT_LAST_ACTIVITY,
-        permissions: ['发送状态事件', '显示气泡消息', '触发桌宠动作'],
-      },
-    ],
+    agents: [],
     pets: [
       {
         id: 'robot-cat',
         name: '机器人猫',
         type: '像素桌宠',
-        boundAgentId: 'codex',
-        status: 'bound',
-        displayStatus: 'visible',
+        boundAgentId: null,
+        status: 'idle',
+        displayStatus: 'hidden',
         avatar: 'feibi',
-        note: '正在桌面显示中',
+        note: '可分配给新的 Agent',
       },
       {
         id: 'kitsune',
         name: '白狐狸',
         type: '像素桌宠',
-        boundAgentId: 'claude',
-        status: 'bound',
+        boundAgentId: null,
+        status: 'idle',
         displayStatus: 'hidden',
         avatar: 'orange',
-        note: '当前处于休眠中',
+        note: '可分配给新的 Agent',
       },
       {
         id: 'snow',
         name: '小雪兽',
         type: '像素桌宠',
-        boundAgentId: 'gemini',
-        status: 'bound',
+        boundAgentId: null,
+        status: 'idle',
         displayStatus: 'hidden',
         avatar: 'blue',
-        note: '当前处于休眠中',
+        note: '可分配给新的 Agent',
       },
       {
         id: 'rabbit',
@@ -152,6 +107,43 @@ export function createDefaultManagerState(): ManagerState {
       developerMode: false,
     },
   }
+}
+
+/**
+ * Adds an incoming registration request from Rust as a pending agent.
+ * If an agent with the same source already exists it is left untouched.
+ */
+export function addPendingAgent(
+  state: ManagerState,
+  registration: {
+    id: string
+    name: string
+    agent_type: string
+    source: string
+    permissions: string[]
+  },
+): ManagerState {
+  const alreadyExists = state.agents.some((a) => a.source === registration.source)
+  if (alreadyExists) {
+    return state
+  }
+
+  const newAgent: AgentRecord = {
+    id: registration.id,
+    name: registration.name,
+    type: registration.agent_type,
+    source: registration.source,
+    connectionStatus: 'pending',
+    boundPetId: null,
+    petDisplayStatus: 'sleeping',
+    lastActivity: DEFAULT_LAST_ACTIVITY,
+    permissions: registration.permissions,
+  }
+
+  return normalizeState({
+    ...state,
+    agents: [...state.agents, newAgent],
+  })
 }
 
 export function loadManagerState(storage: StorageLike | null | undefined): ManagerState {
