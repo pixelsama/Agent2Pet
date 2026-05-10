@@ -839,7 +839,7 @@ CLI 内部只是向本地事件服务发送 HTTP 请求。
 长期结构：
 
 ```text
-desktop_pet/
+Agent2Pet/
   docs/
     agent-pet-architecture.md
     event-protocol.md
@@ -868,7 +868,7 @@ desktop_pet/
 早期可以简化为：
 
 ```text
-desktop_pet/
+Agent2Pet/
   docs/
   apps/desktop/
   skins/codex-compatible/

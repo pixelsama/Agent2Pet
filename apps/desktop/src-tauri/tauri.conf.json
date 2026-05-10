@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Agent Desktop Pet",
+  "productName": "Agent2Pet",
   "version": "0.1.0",
-  "identifier": "com.pixelsama.desktoppet",
+  "identifier": "com.pixelsama.agent2pet",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Agent Desktop Pet",
+        "title": "Agent2Pet",
         "width": 340,
         "height": 340,
         "minWidth": 220,

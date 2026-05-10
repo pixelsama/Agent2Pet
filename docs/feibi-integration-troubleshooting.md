@@ -39,7 +39,7 @@ Attempted to instantiate src/App.svelte with `new App`, which is no longer valid
 
 #### 根因
 
-项目已经使用 Svelte 5，但入口文件 [apps/desktop/src/main.ts](/Users/pixelsama/Dev/Github/desktop_pet/apps/desktop/src/main.ts:1) 仍然使用旧的：
+项目已经使用 Svelte 5，但入口文件 [apps/desktop/src/main.ts](/Users/pixelsama/Dev/Github/Agent2Pet/apps/desktop/src/main.ts:1) 仍然使用旧的：
 
 ```ts
 new App({ target: ... })
@@ -69,7 +69,7 @@ Failed to construct 'URL': Invalid base URL
 
 #### 根因
 
-[apps/desktop/src/renderer/CodexPetRenderer.ts](/Users/pixelsama/Dev/Github/desktop_pet/apps/desktop/src/renderer/CodexPetRenderer.ts:1) 中用下面的方式拼接 atlas 路径：
+[apps/desktop/src/renderer/CodexPetRenderer.ts](/Users/pixelsama/Dev/Github/Agent2Pet/apps/desktop/src/renderer/CodexPetRenderer.ts:1) 中用下面的方式拼接 atlas 路径：
 
 ```ts
 new URL(manifest.spritesheetPath, manifestUrl)
@@ -98,7 +98,7 @@ Cannot read properties of undefined (reading 'texture')
 
 #### 根因
 
-[apps/desktop/src/renderer/PixiAtlasPlayer.ts](/Users/pixelsama/Dev/Github/desktop_pet/apps/desktop/src/renderer/PixiAtlasPlayer.ts:1) 中初始化 `AnimatedSprite` 时传入了空纹理数组。当前 Pixi 版本下，这种初始化方式会在内部访问纹理信息时报错。
+[apps/desktop/src/renderer/PixiAtlasPlayer.ts](/Users/pixelsama/Dev/Github/Agent2Pet/apps/desktop/src/renderer/PixiAtlasPlayer.ts:1) 中初始化 `AnimatedSprite` 时传入了空纹理数组。当前 Pixi 版本下，这种初始化方式会在内部访问纹理信息时报错。
 
 #### 修复
 
@@ -115,18 +115,18 @@ this.sprite.stop()
 
 ## 最终涉及文件
 
-- [apps/desktop/src/main.ts](/Users/pixelsama/Dev/Github/desktop_pet/apps/desktop/src/main.ts:1)
-- [apps/desktop/src/renderer/CodexPetRenderer.ts](/Users/pixelsama/Dev/Github/desktop_pet/apps/desktop/src/renderer/CodexPetRenderer.ts:1)
-- [apps/desktop/src/renderer/PixiAtlasPlayer.ts](/Users/pixelsama/Dev/Github/desktop_pet/apps/desktop/src/renderer/PixiAtlasPlayer.ts:1)
-- [apps/desktop/src/app/pet-controller.ts](/Users/pixelsama/Dev/Github/desktop_pet/apps/desktop/src/app/pet-controller.ts:47)
-- [apps/desktop/public/skins/feibi/pet.json](/Users/pixelsama/Dev/Github/desktop_pet/apps/desktop/public/skins/feibi/pet.json:1)
+- [apps/desktop/src/main.ts](/Users/pixelsama/Dev/Github/Agent2Pet/apps/desktop/src/main.ts:1)
+- [apps/desktop/src/renderer/CodexPetRenderer.ts](/Users/pixelsama/Dev/Github/Agent2Pet/apps/desktop/src/renderer/CodexPetRenderer.ts:1)
+- [apps/desktop/src/renderer/PixiAtlasPlayer.ts](/Users/pixelsama/Dev/Github/Agent2Pet/apps/desktop/src/renderer/PixiAtlasPlayer.ts:1)
+- [apps/desktop/src/app/pet-controller.ts](/Users/pixelsama/Dev/Github/Agent2Pet/apps/desktop/src/app/pet-controller.ts:47)
+- [apps/desktop/public/skins/feibi/pet.json](/Users/pixelsama/Dev/Github/Agent2Pet/apps/desktop/public/skins/feibi/pet.json:1)
 
 ## 验证方式
 
 修复后执行：
 
 ```bash
-cd /Users/pixelsama/Dev/Github/desktop_pet/apps/desktop
+cd /Users/pixelsama/Dev/Github/Agent2Pet/apps/desktop
 npm run check
 npm test
 npx tauri dev

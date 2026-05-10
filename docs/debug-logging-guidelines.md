@@ -20,7 +20,7 @@ apps/desktop/src-tauri/src/frontend_log.rs
 This writes enabled frontend observations to the normal Tauri log file, for example:
 
 ```text
-~/Library/Logs/com.pixelsama.desktoppet/Agent Desktop Pet.log
+~/Library/Logs/com.pixelsama.agent2pet/Agent2Pet.log
 ```
 
 Rust-side logs should continue to use the `log` crate so the Tauri log plugin can control output by level.

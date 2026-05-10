@@ -1,14 +1,14 @@
-# Agent Desktop Pet MVP Spec
+# Agent2Pet MVP Spec
 
 ## 1. Purpose
 
-This document is the implementation specification for the first usable version of the Agent Desktop Pet.
+This document is the implementation specification for the first usable version of Agent2Pet.
 
 The architecture document explains the product direction and long-term design. This spec defines the MVP contract that an implementation agent should follow when building the first version.
 
 Related implementation notes:
 
-- [Feibi Integration Troubleshooting](/Users/pixelsama/Dev/Github/desktop_pet/docs/feibi-integration-troubleshooting.md)
+- [Feibi Integration Troubleshooting](/Users/pixelsama/Dev/Github/Agent2Pet/docs/feibi-integration-troubleshooting.md)
 
 The MVP goal is:
 
@@ -73,7 +73,7 @@ React MAY be used instead of Svelte if the project scaffold already strongly fav
 Recommended first implementation structure:
 
 ```text
-desktop_pet/
+Agent2Pet/
   docs/
     agent-pet-architecture.md
     spec.md

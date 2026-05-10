@@ -1,4 +1,4 @@
-# Agent Desktop Pet - Project Instructions
+# Agent2Pet - Project Instructions
 
 ## Project Snapshot
 
