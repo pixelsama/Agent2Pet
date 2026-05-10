@@ -78,10 +78,6 @@ export class PetController {
     this.renderer.resize(canvasSize, visualScale)
   }
 
-  getDebugSnapshot() {
-    return this.renderer.getDebugSnapshot()
-  }
-
   private handleIncomingEvent(payload: AgentEventEnvelope): void {
     const validated = validateEventPayload(payload)
     if (!validated.success) {

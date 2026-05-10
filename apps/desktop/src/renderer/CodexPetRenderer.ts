@@ -25,14 +25,6 @@ type CodexPetRendererOptions = {
   showDebugVisuals?: boolean
 }
 
-type RendererDebugSnapshot = {
-  canvasSize: { width: number; height: number }
-  scenePosition: { x: number; y: number }
-  sceneScale: number
-  spriteBounds: { x: number; y: number; width: number; height: number } | null
-  spriteLocalBounds: { x: number; y: number; width: number; height: number } | null
-}
-
 export class CodexPetRenderer {
   private readonly app = new Application()
   private readonly scene = new Container()
@@ -156,35 +148,6 @@ export class CodexPetRenderer {
 
   getManifest(): PetManifest | null {
     return this.manifest
-  }
-
-  getDebugSnapshot(): RendererDebugSnapshot {
-    const spriteBounds = this.player?.sprite.getBounds() ?? null
-    const spriteLocalBounds = this.player?.sprite.getLocalBounds() ?? null
-
-    return {
-      canvasSize: {
-        width: this.width,
-        height: this.height,
-      },
-      scenePosition: {
-        x: this.scene.position.x,
-        y: this.scene.position.y,
-      },
-      sceneScale: this.scene.scale.x,
-      spriteBounds: spriteBounds && {
-        x: spriteBounds.x,
-        y: spriteBounds.y,
-        width: spriteBounds.width,
-        height: spriteBounds.height,
-      },
-      spriteLocalBounds: spriteLocalBounds && {
-        x: spriteLocalBounds.x,
-        y: spriteLocalBounds.y,
-        width: spriteLocalBounds.width,
-        height: spriteLocalBounds.height,
-      },
-    }
   }
 
   private ensureProgressBar(): void {

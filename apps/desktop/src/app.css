@@ -25,8 +25,10 @@ canvas {
 }
 
 .pet-canvas {
-  width: var(--pet-stage-size, 320px);
-  height: var(--pet-stage-size, 320px);
+  width: var(--pet-canvas-size, 320px);
+  height: var(--pet-canvas-size, 320px);
+  transform: scale(var(--pet-visual-scale, 1));
+  transform-origin: center;
 }
 
 .pet-shell {
@@ -111,13 +113,4 @@ canvas {
   margin: 0;
   max-width: 240px;
   color: #8b2d2d;
-}
-
-.debug-overlay pre {
-  margin: 0;
-  max-width: 260px;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font: 11px/1.35 "SF Mono", "Menlo", monospace;
-  color: #2f3b4a;
 }
