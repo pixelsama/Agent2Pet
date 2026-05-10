@@ -126,9 +126,6 @@ canvas {
   margin: 8px;
   border: 1px solid rgba(216, 222, 233, 0.92);
   border-radius: 18px;
-  box-shadow:
-    0 18px 44px rgba(15, 23, 42, 0.16),
-    0 4px 12px rgba(15, 23, 42, 0.08);
   overflow: hidden;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 248, 252, 0.98));
@@ -153,7 +150,6 @@ canvas {
   min-height: 64px;
   margin: 0 -14px;
   padding: 0 14px;
-  border-bottom: 1px solid #e4e9f2;
   box-sizing: border-box;
   cursor: default;
 }
@@ -225,58 +221,24 @@ canvas {
 }
 
 .nav-icon {
-  position: relative;
-  width: 24px;
-  height: 24px;
-  border: 2px solid currentColor;
-  border-radius: 7px;
-  box-sizing: border-box;
+  display: block;
+  width: 28px;
+  height: 28px;
+  background: currentColor;
+  -webkit-mask: var(--nav-icon-url) center / contain no-repeat;
+  mask: var(--nav-icon-url) center / contain no-repeat;
 }
 
 .nav-icon.pet {
-  border-radius: 8px 8px 10px 10px;
+  --nav-icon-url: url("/icons/nav/pet.png");
 }
 
-.nav-icon.pet::before,
-.nav-icon.pet::after {
-  position: absolute;
-  top: -7px;
-  width: 8px;
-  height: 8px;
-  border: 2px solid currentColor;
-  border-bottom: 0;
-  background: inherit;
-  content: "";
-}
-
-.nav-icon.pet::before {
-  left: 1px;
-  transform: rotate(-22deg);
-}
-
-.nav-icon.pet::after {
-  right: 1px;
-  transform: rotate(22deg);
-}
-
-.nav-icon.agent::before {
-  position: absolute;
-  inset: 5px;
-  border-radius: 3px;
-  background: currentColor;
-  content: "";
+.nav-icon.agent {
+  --nav-icon-url: url("/icons/nav/agent.png");
 }
 
 .nav-icon.settings {
-  border-radius: 50%;
-}
-
-.nav-icon.settings::before {
-  position: absolute;
-  inset: 6px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  content: "";
+  --nav-icon-url: url("/icons/nav/settings.png");
 }
 
 .service-status {
