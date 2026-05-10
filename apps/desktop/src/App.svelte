@@ -202,7 +202,6 @@
     pendingVisualZoomScale = null
     zoomScale = nextScale
     zoomDimensions = petZoomSizeForScale(zoomScale)
-    controller?.resize(zoomDimensions.canvasSize, zoomScale)
   }
 
   async function scheduleAnchoredNativeZoom(
@@ -328,6 +327,7 @@
       `--pet-canvas-size: ${zoomDimensions.canvasSize}px`,
       `--pet-shell-padding: ${zoomDimensions.padding}px`,
       `--pet-stage-size: ${zoomDimensions.stageSize}px`,
+      `--pet-visual-scale: ${zoomScale}`,
     ].join('; ')
   }
 </script>
@@ -358,6 +358,7 @@
       bind:this={canvas}
       width={zoomDimensions.canvasSize}
       height={zoomDimensions.canvasSize}
+      class="pet-canvas"
       data-tauri-drag-region
     ></canvas>
   </section>

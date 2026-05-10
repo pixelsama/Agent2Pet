@@ -37,7 +37,7 @@ describe('pet zoom geometry', () => {
     expect(scaleFromGesture(1, 0.001)).toBe(clampPetScale(0))
   })
 
-  it('keeps rendered and window sizes in sync with scale', () => {
+  it('keeps the renderer backing canvas stable while the visible window scales', () => {
     expect(petZoomSizeForScale(1)).toEqual({
       canvasSize: 320,
       padding: 10,
@@ -46,7 +46,7 @@ describe('pet zoom geometry', () => {
     })
 
     expect(petZoomSizeForScale(1.5)).toEqual({
-      canvasSize: 480,
+      canvasSize: 320,
       padding: 15,
       stageSize: 480,
       windowSize: 510,

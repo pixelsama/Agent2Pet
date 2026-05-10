@@ -55,12 +55,12 @@ export function petZoomSizeForScale(scale: number): {
   windowSize: number
 } {
   const clampedScale = clampPetScale(scale)
-  const canvasSize = Math.round(PET_ZOOM.baseCanvasSize * clampedScale)
+  const stageSize = Math.round(PET_ZOOM.baseCanvasSize * clampedScale)
 
   return {
-    canvasSize,
+    canvasSize: PET_ZOOM.baseCanvasSize,
     padding: Math.round(PET_ZOOM.basePadding * clampedScale),
-    stageSize: canvasSize,
+    stageSize,
     windowSize: Math.round(PET_ZOOM.baseWindowSize * clampedScale),
   }
 }

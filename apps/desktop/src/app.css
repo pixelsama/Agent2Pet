@@ -24,6 +24,13 @@ canvas {
   -webkit-user-drag: none;
 }
 
+.pet-canvas {
+  width: var(--pet-canvas-size, 320px);
+  height: var(--pet-canvas-size, 320px);
+  transform: scale(var(--pet-visual-scale, 1));
+  transform-origin: center;
+}
+
 .pet-shell {
   position: relative;
   display: grid;
