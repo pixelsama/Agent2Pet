@@ -83,6 +83,7 @@ describe('Tauri window profile', () => {
   it('allows native window operations required for anchored zoom', () => {
     expect(readDefaultCapability().permissions).toEqual(
       expect.arrayContaining([
+        'core:window:allow-hide',
         'core:window:allow-outer-position',
         'core:window:allow-scale-factor',
         'core:window:allow-get-all-windows',
