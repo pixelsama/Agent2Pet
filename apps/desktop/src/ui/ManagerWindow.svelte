@@ -498,12 +498,27 @@
   </aside>
 
   <section class="manager-content">
+    <header
+      class="manager-topbar"
+      role="presentation"
+      data-tauri-drag-region
+      on:pointerdown={startManagerDrag}
+    >
+      <h1>
+        {#if activeTab === 'pets'}
+          桌宠
+        {:else if activeTab === 'agents'}
+          Agent
+        {:else}
+          设置
+        {/if}
+      </h1>
+    </header>
+
+    <div class="manager-body">
     {#if activeTab === 'pets'}
-      <header class="manager-header">
-        <div role="presentation" data-tauri-drag-region on:pointerdown={startManagerDrag}>
-          <h1>桌宠</h1>
-          <p>管理已添加的桌宠模型与绑定情况</p>
-        </div>
+      <header class="manager-body-header">
+        <p>管理已添加的桌宠模型与绑定情况</p>
         <button type="button" class="primary-action" on:click={() => openModal({ type: 'add-pet' })}>
           添加桌宠
         </button>
@@ -557,11 +572,8 @@
 
       <p class="manager-footnote">一个 Agent 可绑定一个桌宠；未绑定的桌宠可在 Agent 页面分配。</p>
     {:else if activeTab === 'agents'}
-      <header class="manager-header">
-        <div role="presentation" data-tauri-drag-region on:pointerdown={startManagerDrag}>
-          <h1>Agent</h1>
-          <p>管理已接入的 Agent 与桌宠绑定关系</p>
-        </div>
+      <header class="manager-body-header">
+        <p>管理已接入的 Agent 与桌宠绑定关系</p>
       </header>
 
       <section class="content-section" aria-labelledby="pending-heading">
@@ -656,11 +668,8 @@
         </div>
       </section>
     {:else}
-      <header class="manager-header">
-        <div role="presentation" data-tauri-drag-region on:pointerdown={startManagerDrag}>
-          <h1>设置</h1>
-          <p>调整 Agent2Pet 的基础行为</p>
-        </div>
+      <header class="manager-body-header">
+        <p>调整 Agent2Pet 的基础行为</p>
       </header>
 
       <section class="settings-list" aria-label="设置">
@@ -722,6 +731,7 @@
         </section>
       {/if}
     {/if}
+    </div>
   </section>
 
   {#each awakeAgents as agent}
